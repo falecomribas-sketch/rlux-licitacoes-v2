@@ -164,7 +164,8 @@ a { color: var(--navy-2); }
 @media (min-width: 821px) {
   body:not(.menu-fixo) .sidebar { width: var(--rail-w); }
   body:not(.menu-fixo) .sidebar-inner { width: var(--rail-w); }
-  body:not(.menu-fixo) .sidebar:hover .sidebar-inner { width: var(--sidebar-w); box-shadow: 12px 0 32px -12px rgba(0,0,0,.45); }
+  body:not(.menu-fixo) .sidebar:hover { width: var(--sidebar-w); }
+  body:not(.menu-fixo) .sidebar:hover .sidebar-inner { width: var(--sidebar-w); }
   body:not(.menu-fixo) .sidebar:not(:hover) .sidebar-brand { padding: 14px 0; justify-content: center; }
   body:not(.menu-fixo) .sidebar:not(:hover) .sidebar-brand > div, body:not(.menu-fixo) .sidebar:not(:hover) .nav-item > span,
   body:not(.menu-fixo) .sidebar:not(:hover) .user-meta, body:not(.menu-fixo) .sidebar:not(:hover) #logout-btn { display: none; }

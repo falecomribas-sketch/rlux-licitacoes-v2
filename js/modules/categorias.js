@@ -1,10 +1,10 @@
 // Categorias de produtos. Campos: id, nome, cor
-import { store, newId } from "../core/store.js?v=20261201-190206";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261201-190206";
-import { formModal, lerForm, campo, inputTxt, linha } from "../core/forms.js?v=20261201-190206";
-import { toast, confirmar, closeModal, icon } from "../core/ui.js?v=20261201-190206";
-import { esc } from "../core/utils.js?v=20261201-190206";
-import { podeEditar } from "../core/auth.js?v=20261201-190206";
+import { store, newId } from "../core/store.js?v=20261201-190438";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261201-190438";
+import { formModal, lerForm, campo, inputTxt, linha } from "../core/forms.js?v=20261201-190438";
+import { toast, confirmar, closeModal, icon } from "../core/ui.js?v=20261201-190438";
+import { esc } from "../core/utils.js?v=20261201-190438";
+import { podeEditar } from "../core/auth.js?v=20261201-190438";
 
 let unsub = null;
 

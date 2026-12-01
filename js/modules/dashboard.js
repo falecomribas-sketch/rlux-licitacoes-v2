@@ -1,17 +1,17 @@
 // Dashboard — organizado por pergunta: (1) o que preciso fazer hoje, (2) como estamos no período (com comparação),
 // (3) onde ganhamos e perdemos, (4) financeiro e tendência, (5) análises complementares (recolhidas).
-import { store } from "../core/store.js?v=20261201-190206";
-import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261201-190206";
-import { icon, vazio, tag } from "../core/ui.js?v=20261201-190206";
-import { registro, base, COR_STATUS } from "../core/charts.js?v=20261201-190206";
-import { navigate } from "../core/router.js?v=20261201-190206";
-import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261201-190206";
-import { verEmail } from "./reguas.js?v=20261201-190206";
-import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261201-190206";
-import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261201-190206";
-import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261201-190206";
-import { cobAtraso } from "./cobrancas.js?v=20261201-190206";
-import { margemAtual } from "./propostas.js?v=20261201-190206";
+import { store } from "../core/store.js?v=20261201-190438";
+import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261201-190438";
+import { icon, vazio, tag } from "../core/ui.js?v=20261201-190438";
+import { registro, base, COR_STATUS } from "../core/charts.js?v=20261201-190438";
+import { navigate } from "../core/router.js?v=20261201-190438";
+import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261201-190438";
+import { verEmail } from "./reguas.js?v=20261201-190438";
+import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261201-190438";
+import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261201-190438";
+import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261201-190438";
+import { cobAtraso } from "./cobrancas.js?v=20261201-190438";
+import { margemAtual } from "./propostas.js?v=20261201-190438";
 
 const reg = registro();
 let unsub = null, unsubRegua = null;
