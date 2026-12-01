@@ -1,17 +1,17 @@
 // Dashboard — organizado por pergunta: (1) o que preciso fazer hoje, (2) como estamos no período (com comparação),
 // (3) onde ganhamos e perdemos, (4) financeiro e tendência, (5) análises complementares (recolhidas).
-import { store } from "../core/store.js?v=20261201-184515";
-import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261201-184515";
-import { icon, vazio, tag } from "../core/ui.js?v=20261201-184515";
-import { registro, base, COR_STATUS } from "../core/charts.js?v=20261201-184515";
-import { navigate } from "../core/router.js?v=20261201-184515";
-import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261201-184515";
-import { verEmail } from "./reguas.js?v=20261201-184515";
-import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261201-184515";
-import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261201-184515";
-import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261201-184515";
-import { cobAtraso } from "./cobrancas.js?v=20261201-184515";
-import { margemAtual } from "./propostas.js?v=20261201-184515";
+import { store } from "../core/store.js?v=20261201-190206";
+import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261201-190206";
+import { icon, vazio, tag } from "../core/ui.js?v=20261201-190206";
+import { registro, base, COR_STATUS } from "../core/charts.js?v=20261201-190206";
+import { navigate } from "../core/router.js?v=20261201-190206";
+import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261201-190206";
+import { verEmail } from "./reguas.js?v=20261201-190206";
+import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261201-190206";
+import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261201-190206";
+import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261201-190206";
+import { cobAtraso } from "./cobrancas.js?v=20261201-190206";
+import { margemAtual } from "./propostas.js?v=20261201-190206";
 
 const reg = registro();
 let unsub = null, unsubRegua = null;
@@ -147,7 +147,9 @@ function update() {
   const cobVenc = store.get("cobrancas").filter((c) => (cobAtraso(c) || 0) > 0); const cobVal = cobVenc.reduce((s, c) => s + (c.valor || 0), 0);
   const reqs = reequilibriosSemRetorno(15);
   const atas30 = atas.filter((a) => { if (!a.vencimento || ataFoiRenovada(a)) return false; const d = (new Date(a.vencimento) - hoje) / 864e5; return d >= 0 && d <= 30; });
-  const propsAlerta = props.filter((p) => { const a = margemAtual(p); return a && (a.itensAbaixo > 0 || a.abaixoLucroMin || a.pct < 0); });
+  // propostas em alerta: só as "vivas" (sessão nos últimos 45 dias ou futura) com item abaixo do piso ou margem negativa — margem apenas "abaixo do lucro mínimo" é normal em quem vende no piso
+  const limiteViva = new Date(hoje); limiteViva.setDate(limiteViva.getDate() - 45); const limIso = limiteViva.toISOString().slice(0, 10);
+  const propsAlerta = props.filter((p) => { const dl = getLicit(p.licitacaoId).data || (p.criadoEm || "").slice(0, 10); if (dl && dl < limIso) return false; const a = margemAtual(p); return a && (a.itensAbaixo > 0 || a.pct < 0); });
   const crmPend = crms.filter((c) => ["Agendado", "Em Contato", "Em Negociação", "Em Renovação"].includes(c.status) && c.proxCont && c.proxCont <= hojeIso());
   const tile = (n, label, sub, para, cls) => `<button class="hoje-tile ${n ? cls : "ok"}" data-act="ir" data-para="${para}"><div class="hoje-n">${n}</div><div><div class="hoje-l">${esc(label)}</div><div class="hoje-s">${n ? esc(sub) : "em dia"}</div></div><span class="hoje-arrow">›</span></button>`;
   $("#dash-hoje").innerHTML =
@@ -155,7 +157,7 @@ function update() {
     tile(cobVenc.length, "Cobranças vencidas", `${fmt(cobVal)} em atraso`, "cobrancas", "bad") +
     tile(reqs.length, "Reequilíbrio s/ retorno", reqs.length ? `mais antigo há ${diasAguardando(reqs[0])} dias` : "", "reequilibrio", "warn") +
     tile(atas30.length, "ATAs vencem em 30 dias", atas30.length ? `próxima: ${fmtD(atas30.sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0].vencimento)}` : "", "atas", "warn") +
-    tile(propsAlerta.length, "Propostas em alerta", "abaixo do piso / margem baixa", "propostas", "bad") +
+    tile(propsAlerta.length, "Propostas em alerta", "item abaixo do piso ou margem negativa (últimos 45 dias)", "propostas", "bad") +
     tile(crmPend.length, "CRM atrasado", "próximo contato já passou", "crm", "warn");
 
   // ----- régua -----

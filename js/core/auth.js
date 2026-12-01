@@ -3,8 +3,8 @@
 // Na versão atual o login tentava o Firebase Auth e, se falhasse, procurava
 // o usuário na coleção `usuarios` — mas como as regras do Firestore exigem
 // autenticação, na prática só o Auth funciona. Aqui mantemos só o Auth.
-import { auth } from "./firebase.js?v=20261201-184515";
-import { store, newId } from "./store.js?v=20261201-184515";
+import { auth } from "./firebase.js?v=20261201-190206";
+import { store, newId } from "./store.js?v=20261201-190206";
 import {
   signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
