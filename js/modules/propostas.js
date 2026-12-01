@@ -1,21 +1,21 @@
 // Propostas. Campos: id, num, licitacaoId, status, criadoEm, itens[], espelhoDeAtaId?, geracao?
 // item: { num, produtoId, nome, codigo, marca, qtd, custo, preco, total }
-import { store, newId } from "../core/store.js?v=20261201-180031";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261201-180031";
-import { formModal, lerForm, campo, select, linha, exportarExcel } from "../core/forms.js?v=20261201-180031";
-import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261201-180031";
-import { esc, h, raw, fmt, fmtD, fmtNum, toTitleCase, diasAte, hojeIso } from "../core/utils.js?v=20261201-180031";
-import { podeEditar } from "../core/auth.js?v=20261201-180031";
-import { getLicit, getOrgao, getPortal, getCat, propTotal, propEmpenhado, propMargem, isEspelho, ataDaProposta, STATUS_CLASS, STATUS_VENCIDO, statusExibido, propostaRenovada } from "../core/domain.js?v=20261201-180031";
-import { ssel } from "../core/ssel.js?v=20261201-180031";
-import { opcoesOrgaos } from "./licitacoes.js?v=20261201-180031";
-import { gerarPdfProposta } from "../pdf/proposta.js?v=20261201-180031";
-import { iniciarPreco, piso, getCfg, lucroLiquido, lucroLiquidoPedido, freteEstimado, encargoUF, notaEncargo, encargoPct } from "../core/preco.js?v=20261201-180031";
-import { lerResultadosEffecti, resumoItem, classificarPerda, CLASSE_ROTULO, lanceDesempate } from "../core/resultados.js?v=20261201-180031";
-import { abrirAnaliseDaProposta, analiseDaProposta } from "./edital.js?v=20261201-180031";
-import { gerarPdfDeclaracoes } from "../pdf/declaracoes.js?v=20261201-180031";
-import { dataLocal } from "../core/utils.js?v=20261201-180031";
-import { comEntradas, entrada } from "../core/historico.js?v=20261201-180031";
+import { store, newId } from "../core/store.js?v=20261201-180506";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261201-180506";
+import { formModal, lerForm, campo, select, linha, exportarExcel } from "../core/forms.js?v=20261201-180506";
+import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261201-180506";
+import { esc, h, raw, fmt, fmtD, fmtNum, toTitleCase, diasAte, hojeIso } from "../core/utils.js?v=20261201-180506";
+import { podeEditar } from "../core/auth.js?v=20261201-180506";
+import { getLicit, getOrgao, getPortal, getCat, propTotal, propEmpenhado, propMargem, isEspelho, ataDaProposta, STATUS_CLASS, STATUS_VENCIDO, statusExibido, propostaRenovada } from "../core/domain.js?v=20261201-180506";
+import { ssel } from "../core/ssel.js?v=20261201-180506";
+import { opcoesOrgaos } from "./licitacoes.js?v=20261201-180506";
+import { gerarPdfProposta } from "../pdf/proposta.js?v=20261201-180506";
+import { iniciarPreco, piso, getCfg, lucroLiquido, lucroLiquidoPedido, freteEstimado, encargoUF, notaEncargo, encargoPct } from "../core/preco.js?v=20261201-180506";
+import { lerResultadosEffecti, resumoItem, classificarPerda, CLASSE_ROTULO, lanceDesempate } from "../core/resultados.js?v=20261201-180506";
+import { abrirAnaliseDaProposta, analiseDaProposta } from "./edital.js?v=20261201-180506";
+import { gerarPdfDeclaracoes } from "../pdf/declaracoes.js?v=20261201-180506";
+import { dataLocal } from "../core/utils.js?v=20261201-180506";
+import { comEntradas, entrada } from "../core/historico.js?v=20261201-180506";
 
 export const STATUS = ["Em Andamento", "Ag. Solic. Docs", "Enviei Docs", "Faturado Parcial", "Faturado Total", "Vencida", "Perdida"];
 let unsub = null;

@@ -1,6 +1,6 @@
 // Formulários em modal + exportação Excel.
-import { openModal, closeModal, toast } from "./ui.js?v=20261201-180031";
-import { esc } from "./utils.js?v=20261201-180031";
+import { openModal, closeModal, toast } from "./ui.js?v=20261201-180506";
+import { esc } from "./utils.js?v=20261201-180506";
 
 // formModal({ titulo, corpo (html de um <form>), largura, salvarTexto, onSalvar(form, modal) })
 // Mostra o modal, liga o submit e cuida de erro/feedback. onSalvar pode lançar Error(msg).

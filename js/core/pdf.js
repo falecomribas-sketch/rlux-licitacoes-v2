@@ -1,5 +1,5 @@
 // PDFs — jsPDF + autoTable carregados sob demanda, cabeçalho e rodapé padrão Rlux.
-import { toast } from "./ui.js?v=20261201-180031";
+import { toast } from "./ui.js?v=20261201-180506";
 
 export const EMPRESA = {
   nome: "RLUX ILUMINAÇÃO LTDA",
@@ -11,7 +11,7 @@ export const EMPRESA = {
   bancos: ["Banco: 001 - Banco do Brasil  |  Agência: 2447-3  |  C/C: 63587-1", "Banco: 237 - Banco Bradesco  |  Agência: 2297  |  C/C: 129805-4"],
 };
 
-export const AZUL = [26, 29, 35], VERDE = [27, 138, 90], AMBAR = [217, 119, 6], ROXO = [109, 63, 201], CINZA = [100, 116, 139], ESCURO = [25, 34, 58], BRANCO = [255, 255, 255];
+export const AZUL = [26, 29, 35], VERMELHO_RLUX = [207, 0, 1], TINTA = [241, 241, 238], LINHA = [214, 211, 202], VERDE = [27, 138, 90], AMBAR = [217, 119, 6], ROXO = [109, 63, 201], CINZA = [100, 116, 139], ESCURO = [25, 34, 58], BRANCO = [255, 255, 255];
 
 let ready = null;
 function script(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Falha ao carregar " + src)); document.head.appendChild(s); }); }
@@ -37,7 +37,7 @@ export async function novoDoc(orientation = "landscape") {
 // Faixa azul no topo com dados da empresa e título à direita
 export function cabecalho(doc, titulo, subtitulo = "Emitido em " + new Date().toLocaleDateString("pt-BR")) {
   const W = doc._W, ML = doc._ML;
-  doc.setFillColor(...AZUL); doc.rect(0, 0, W, 20, "F");
+  doc.setFillColor(...AZUL); doc.rect(0, 0, W, 20, "F"); doc.setFillColor(...VERMELHO_RLUX); doc.rect(0, 20, W, 1, "F");
   doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...BRANCO);
   doc.text(EMPRESA.nome, ML, 8);
   doc.setFont("helvetica", "normal"); doc.setFontSize(6.5);
@@ -85,9 +85,9 @@ export function assinatura(doc, y) {
 // Estilos padrão para autoTable
 export const tabelaPadrao = (extra = {}) => ({
   styles: { fontSize: 7.5, cellPadding: 2.5, valign: "middle", textColor: ESCURO },
-  headStyles: { fillColor: AZUL, textColor: 255, fontStyle: "bold", fontSize: 7, cellPadding: 3 },
-  footStyles: { fillColor: [14, 116, 144], textColor: 255, fontStyle: "bold", fontSize: 8 },
-  alternateRowStyles: { fillColor: [240, 245, 255] },
+  headStyles: { fillColor: TINTA, textColor: AZUL, fontStyle: "bold", fontSize: 7, cellPadding: 3, lineWidth: { bottom: .4 }, lineColor: AZUL },
+  footStyles: { fillColor: AZUL, textColor: 255, fontStyle: "bold", fontSize: 8 },
+  alternateRowStyles: { fillColor: [250, 249, 247] },
   ...extra,
 });
 

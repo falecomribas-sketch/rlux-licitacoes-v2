@@ -1,9 +1,9 @@
 // PDF da proposta comercial — portado do legado (gerarPDF), mesmo layout.
-import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL } from "../core/pdf.js?v=20261201-180031";
-import { store } from "../core/store.js?v=20261201-180031";
-import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20261201-180031";
-import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261201-180031";
-import { toast } from "../core/ui.js?v=20261201-180031";
+import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL, TINTA, LINHA } from "../core/pdf.js?v=20261201-180506";
+import { store } from "../core/store.js?v=20261201-180506";
+import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20261201-180506";
+import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261201-180506";
+import { toast } from "../core/ui.js?v=20261201-180506";
 
 function numPorExtenso(n) {
   const u = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
@@ -64,7 +64,7 @@ export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: tr
   head.push("Total"); cs[ci++] = { cellWidth: 26, halign: "right" };
   const rows = ordenarItens(p.itens || []).map((i) => { const r = [i.num || "", i.nome]; if (opts.comCodigo) r.push(i.codigo || ""); if (opts.comMarca) r.push(i.marca || ""); r.push(i.qtd); if (opts.comCusto) r.push(fmt(i.custo || 0)); r.push(fmt(i.preco), fmt(i.total)); return r; });
 
-  doc.autoTable({ ...tabelaPadrao({ styles: { fontSize: 7.5, cellPadding: 2, overflow: "linebreak", textColor: [30, 41, 59] }, headStyles: { fillColor: AZUL, textColor: 255, fontStyle: "bold", fontSize: 7.5 }, footStyles: { fillColor: AZUL, textColor: 255, fontStyle: "bold", fontSize: 8.5 } }),
+  doc.autoTable({ ...tabelaPadrao({ styles: { fontSize: 7.5, cellPadding: 2, overflow: "linebreak", textColor: [30, 41, 59] }, headStyles: { fillColor: TINTA, textColor: AZUL, fontStyle: "bold", fontSize: 7.5, lineWidth: { bottom: .4 }, lineColor: AZUL }, footStyles: { fillColor: AZUL, textColor: 255, fontStyle: "bold", fontSize: 8.5 } }),
     head: [head], body: rows, startY: y, foot: [Array(head.length - 2).fill("").concat(["TOTAL", fmt(total)])],
     columnStyles: cs, margin: { left: ML, right: MR, top: 26 }, showHead: "everyPage", showFoot: "lastPage",
     didDrawPage: (d) => { if (d.pageNumber > 1) desenharCab(); } });
@@ -72,7 +72,7 @@ export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: tr
   if (y + 75 > PH - 8) y = novaPagina() + 2;
 
   // valor por extenso
-  doc.setFillColor(239, 246, 255); doc.setDrawColor(...AZUL); doc.setLineWidth(.6); doc.rect(ML, y, CW, 9, "FD");
+  doc.setFillColor(...TINTA); doc.setDrawColor(...LINHA); doc.setLineWidth(.4); doc.rect(ML, y, CW, 9, "FD");
   doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...AZUL); doc.text(fmt(total), ML + 3, y + 6);
   doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(50, 50, 50);
   const ext = doc.splitTextToSize("(" + valorExtenso(total) + ")", CW - doc.getTextWidth(fmt(total)) - 6);
@@ -112,7 +112,7 @@ export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: tr
       const prod = prods.find((x) => x.id === item.produtoId);
       if (!prod?.prodFichaData) continue;
       doc.addPage("a4", "landscape");
-      doc.setFillColor(5, 150, 105); doc.rect(0, 0, W, 18, "F");
+      doc.setFillColor(...AZUL); doc.rect(0, 0, W, 18, "F"); doc.setFillColor(207, 0, 1); doc.rect(0, 18, W, 1, "F");
       doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
       doc.text(`FICHA TÉCNICA — Item ${item.num || ""}: ${(item.nome || "").slice(0, 80)}`, 8, 12);
       doc.setFont("helvetica", "normal"); doc.setFontSize(7);

@@ -1,9 +1,9 @@
 // Termo de Aceite de Adesão — portado de _gerarTermoAceitePDF.
-import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL, VERDE, ROXO, EMPRESA } from "../core/pdf.js?v=20261201-180031";
-import { store } from "../core/store.js?v=20261201-180031";
-import { fmt, fmtD, fmtNum } from "../core/utils.js?v=20261201-180031";
-import { getLicit, getOrgao, getProp, getAta } from "../core/domain.js?v=20261201-180031";
-import { toast } from "../core/ui.js?v=20261201-180031";
+import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL, VERDE, ROXO, EMPRESA } from "../core/pdf.js?v=20261201-180506";
+import { store } from "../core/store.js?v=20261201-180506";
+import { fmt, fmtD, fmtNum } from "../core/utils.js?v=20261201-180506";
+import { getLicit, getOrgao, getProp, getAta } from "../core/domain.js?v=20261201-180506";
+import { toast } from "../core/ui.js?v=20261201-180506";
 
 function cab(doc) { cabecalho(doc, "TERMO DE ACEITE", "Adesão de Ata de Registro de Preços"); }
 
@@ -21,7 +21,7 @@ export async function gerarTermoAceite(a) {
   const colW = (CW - 6) / 2, xL = ML, xR = ML + colW + 6, bh = 36;
   const lbl = (t, x, yy) => { doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(148, 163, 184); doc.text(t, x, yy); };
   const val = (t, x, yy, sz = 8.5) => { doc.setFont("helvetica", "bold"); doc.setFontSize(sz); doc.setTextColor(30, 41, 59); doc.text(t, x, yy); };
-  doc.setFillColor(239, 246, 255); doc.rect(xL, y, colW, bh, "F"); doc.setDrawColor(191, 219, 254); doc.setLineWidth(.3); doc.rect(xL, y, colW, bh, "D");
+  doc.setFillColor(241, 241, 238); doc.rect(xL, y, colW, bh, "F"); doc.setDrawColor(214, 211, 202); doc.setLineWidth(.3); doc.rect(xL, y, colW, bh, "D");
   doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...AZUL); doc.text("ATA DE REGISTRO DE PREÇOS — ORIGEM", xL + 4, y + 6);
   lbl("Nº DA ATA", xL + 4, y + 13); lbl("PREGÃO / PROCESSO LICITATÓRIO", xL + 35, y + 13); lbl("UASG GERENCIADORA", xL + 4, y + 24); lbl("VENCIMENTO DA ATA", xL + colW / 2, y + 24);
   val(ata.numero || "—", xL + 4, y + 19); val((l.numero || "—").slice(0, 28), xL + 35, y + 19); val(o.uasg || "—", xL + 4, y + 30); val(fmtD(ata.vencimento), xL + colW / 2, y + 30);
@@ -34,7 +34,7 @@ export async function gerarTermoAceite(a) {
   y += bh + 4;
 
   const vh = 20;
-  doc.setFillColor(239, 246, 255); doc.rect(xL, y, colW, vh, "F"); doc.setDrawColor(191, 219, 254); doc.rect(xL, y, colW, vh, "D");
+  doc.setFillColor(241, 241, 238); doc.rect(xL, y, colW, vh, "F"); doc.setDrawColor(214, 211, 202); doc.rect(xL, y, colW, vh, "D");
   lbl("ÓRGÃO GERENCIADOR (DETENTOR DA ATA)", xL + 4, y + 6); const nome = doc.splitTextToSize(o.nome || "—", colW - 8); val(nome[0] || "—", xL + 4, y + 13); if (nome[1]) val(nome[1], xL + 4, y + 18);
   doc.setFillColor(250, 245, 255); doc.rect(xR, y, colW, vh, "F"); doc.setDrawColor(221, 214, 254); doc.rect(xR, y, colW, vh, "D");
   doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...ROXO); doc.text("VIGÊNCIA DA ADESÃO", xR + 4, y + 6);
@@ -72,7 +72,7 @@ export async function gerarTermoAceite(a) {
     const prod = (pi?.produtoId && prods.find((x) => x.id === pi.produtoId)) || prods.find((x) => it.codigo && x.codigo === it.codigo) || prods.find((x) => it.nome && x.nome === it.nome);
     if (!prod?.prodFichaData) continue;
     doc.addPage("a4", "landscape"); nF++;
-    doc.setFillColor(5, 150, 105); doc.rect(0, 0, W, 18, "F"); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
+    doc.setFillColor(26, 29, 35); doc.rect(0, 0, W, 18, "F"); doc.setFillColor(207, 0, 1); doc.rect(0, 18, W, 1, "F"); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
     doc.text(`FICHA TÉCNICA — Item ${it.num || ""}: ${(it.nome || "").slice(0, 80)}`, 8, 12);
     doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.text(`Código: ${it.codigo || "—"}   Marca: ${it.marca || "—"}   Qtd. Adesão: ${it.qtdAdesao || 0}   Vl. Unit.: ${fmt(it.precoUnit)}   Adesão: ${a.numero || "—"}`, 8, 22);
     try {
