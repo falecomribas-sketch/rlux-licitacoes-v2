@@ -32,6 +32,7 @@
   --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(20, 24, 31, .05);
   --sidebar-w: 248px;
+  --rail-w: 64px;
   --topbar-h: 56px;
   --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -156,8 +157,24 @@ a { color: var(--navy-2); }
 .app { display: flex; min-height: 100vh; }
 .sidebar {
   width: var(--sidebar-w); flex: none; background: var(--navy-deep); color: #c8ccd4;
-  display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  position: sticky; top: 0; height: 100vh; transition: width .2s; z-index: 35;
 }
+.sidebar-inner { position: absolute; top: 0; bottom: 0; left: 0; width: var(--sidebar-w); display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; background: var(--navy-deep); transition: width .2s, box-shadow .2s; z-index: 35; }
+/* recolhido (padrão no desktop): só ícones; expande ao passar o mouse por cima do conteúdo */
+@media (min-width: 821px) {
+  body:not(.menu-fixo) .sidebar { width: var(--rail-w); }
+  body:not(.menu-fixo) .sidebar-inner { width: var(--rail-w); }
+  body:not(.menu-fixo) .sidebar:hover .sidebar-inner { width: var(--sidebar-w); box-shadow: 12px 0 32px -12px rgba(0,0,0,.45); }
+  body:not(.menu-fixo) .sidebar:not(:hover) .sidebar-brand { padding: 14px 0; justify-content: center; }
+  body:not(.menu-fixo) .sidebar:not(:hover) .sidebar-brand > div, body:not(.menu-fixo) .sidebar:not(:hover) .nav-item > span,
+  body:not(.menu-fixo) .sidebar:not(:hover) .user-meta, body:not(.menu-fixo) .sidebar:not(:hover) #logout-btn { display: none; }
+  body:not(.menu-fixo) .sidebar:not(:hover) .nav-group-title { font-size: 0; padding: 0; margin: 10px 14px 6px; border-top: 1px solid rgba(255,255,255,.1); height: 0; }
+  body:not(.menu-fixo) .sidebar:not(:hover) .nav-group:first-child .nav-group-title { border-top: 0; margin-top: 8px; }
+  body:not(.menu-fixo) .sidebar:not(:hover) .nav-item { justify-content: center; padding: 9px 0; }
+  body:not(.menu-fixo) .sidebar:not(:hover) .sidebar-user { flex-direction: column; gap: 8px; padding: 10px 0; }
+  body:not(.menu-fixo) .sidebar:not(:hover) #pin-btn { order: 2; }
+}
+#pin-btn .ic { transition: transform .2s; } #pin-btn.girado .ic { transform: rotate(180deg); }
 .sidebar-brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; }
 .brand-name { color: #fff; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
 .brand-sub { font-size: 11.5px; color: #8b919c; }

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=20261201-180506">
+<link rel="stylesheet" href="css/app.css?v=20261201-184515">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -94,6 +94,7 @@
 <!-- Aplicação -->
 <div id="app" class="app" hidden>
   <aside class="sidebar" id="sidebar">
+   <div class="sidebar-inner">
     <div class="sidebar-brand">
       <img src="assets/logo.svg" alt="" width="32" height="32">
       <div>
@@ -109,7 +110,9 @@
         <div class="user-role" id="user-role">—</div>
       </div>
       <button class="icon-btn" id="logout-btn" title="Sair" aria-label="Sair"></button>
+      <button class="icon-btn" id="pin-btn" title="Fixar menu aberto" aria-label="Fixar menu aberto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg></button>
     </div>
+   </div>
   </aside>
   <div class="sidebar-scrim" id="sidebar-scrim"></div>
 
@@ -132,6 +135,6 @@
   // Se o app não responder em 12s (CDN/Firebase bloqueado ou sem internet), avisa.
   window.__splashTimer = setTimeout(() => { const f = document.getElementById("splash-fail"); if (f) f.hidden = false; }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261201-180506"></script>
+<script type="module" src="js/app.js?v=20261201-184515"></script>
 </body>
 </html>

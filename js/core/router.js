@@ -1,7 +1,7 @@
 // Roteador por hash (#dashboard, #propostas, ...). Cada módulo registra
 // { id, titulo, grupo, icone, render(container), destroy?() }.
-import { $, $$ } from "./utils.js?v=20261201-180506";
-import { icon } from "./ui.js?v=20261201-180506";
+import { $, $$ } from "./utils.js?v=20261201-184515";
+import { icon } from "./ui.js?v=20261201-184515";
 
 const modules = new Map();
 let current = null;
@@ -48,7 +48,7 @@ export function buildNav() {
   nav.innerHTML = grupos.map((g) => `
     <div class="nav-group">
       <div class="nav-group-title">${g.nome}</div>
-      ${g.itens.map((m) => `<a class="nav-item" href="#${m.id}" data-id="${m.id}">${icon(m.icone)}<span>${m.titulo}</span></a>`).join("")}
+      ${g.itens.map((m) => `<a class="nav-item" href="#${m.id}" data-id="${m.id}" title="${m.titulo}">${icon(m.icone)}<span>${m.titulo}</span></a>`).join("")}
     </div>`).join("");
 }
 

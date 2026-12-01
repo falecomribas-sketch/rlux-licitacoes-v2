@@ -1,32 +1,32 @@
 // Ponto de entrada: login -> store -> navegação -> módulos.
-import { onAuth, login, logout, esqueciSenha } from "./core/auth.js?v=20261201-180506";
-import { store } from "./core/store.js?v=20261201-180506";
-import { registerModule, buildNav, startRouter } from "./core/router.js?v=20261201-180506";
-import { icon, toast } from "./core/ui.js?v=20261201-180506";
-import { $ } from "./core/utils.js?v=20261201-180506";
-import { iniciarVerificacaoDeVersao } from "./core/version.js?v=20261201-180506";
+import { onAuth, login, logout, esqueciSenha } from "./core/auth.js?v=20261201-184515";
+import { store } from "./core/store.js?v=20261201-184515";
+import { registerModule, buildNav, startRouter } from "./core/router.js?v=20261201-184515";
+import { icon, toast } from "./core/ui.js?v=20261201-184515";
+import { $ } from "./core/utils.js?v=20261201-184515";
+import { iniciarVerificacaoDeVersao } from "./core/version.js?v=20261201-184515";
 
-import dashboard from "./modules/dashboard.js?v=20261201-180506";
-import categorias from "./modules/categorias.js?v=20261201-180506";
-import produtos from "./modules/produtos.js?v=20261201-180506";
-import portais from "./modules/portais.js?v=20261201-180506";
-import orgaos from "./modules/orgaos.js?v=20261201-180506";
-import usuarios from "./modules/usuarios.js?v=20261201-180506";
-import licitacoes from "./modules/licitacoes.js?v=20261201-180506";
-import edital from "./modules/edital.js?v=20261201-180506";
-import propostas from "./modules/propostas.js?v=20261201-180506";
-import resultados from "./modules/resultados.js?v=20261201-180506";
-import concorrentes from "./modules/concorrentes.js?v=20261201-180506";
-import atas from "./modules/atas.js?v=20261201-180506";
-import adesoes from "./modules/adesoes.js?v=20261201-180506";
-import empenhos from "./modules/empenhos.js?v=20261201-180506";
-import exequibilidade from "./modules/exequibilidade.js?v=20261201-180506";
-import reequilibrio from "./modules/reequilibrio.js?v=20261201-180506";
-import cobrancas from "./modules/cobrancas.js?v=20261201-180506";
-import crm from "./modules/crm.js?v=20261201-180506";
-import reguas from "./modules/reguas.js?v=20261201-180506";
-import relatorios from "./modules/relatorios.js?v=20261201-180506";
-import parametros from "./modules/parametros.js?v=20261201-180506";
+import dashboard from "./modules/dashboard.js?v=20261201-184515";
+import categorias from "./modules/categorias.js?v=20261201-184515";
+import produtos from "./modules/produtos.js?v=20261201-184515";
+import portais from "./modules/portais.js?v=20261201-184515";
+import orgaos from "./modules/orgaos.js?v=20261201-184515";
+import usuarios from "./modules/usuarios.js?v=20261201-184515";
+import licitacoes from "./modules/licitacoes.js?v=20261201-184515";
+import edital from "./modules/edital.js?v=20261201-184515";
+import propostas from "./modules/propostas.js?v=20261201-184515";
+import resultados from "./modules/resultados.js?v=20261201-184515";
+import concorrentes from "./modules/concorrentes.js?v=20261201-184515";
+import atas from "./modules/atas.js?v=20261201-184515";
+import adesoes from "./modules/adesoes.js?v=20261201-184515";
+import empenhos from "./modules/empenhos.js?v=20261201-184515";
+import exequibilidade from "./modules/exequibilidade.js?v=20261201-184515";
+import reequilibrio from "./modules/reequilibrio.js?v=20261201-184515";
+import cobrancas from "./modules/cobrancas.js?v=20261201-184515";
+import crm from "./modules/crm.js?v=20261201-184515";
+import reguas from "./modules/reguas.js?v=20261201-184515";
+import relatorios from "./modules/relatorios.js?v=20261201-184515";
+import parametros from "./modules/parametros.js?v=20261201-184515";
 
 // Ordem define a ordem do menu
 registerModule(dashboard);
@@ -82,6 +82,11 @@ $("#login-esqueci").addEventListener("click", async (e) => {
 $("#logout-btn").addEventListener("click", () => logout());
 $("#menu-btn").addEventListener("click", () => document.body.classList.toggle("nav-open"));
 $("#sidebar-scrim").addEventListener("click", () => document.body.classList.remove("nav-open"));
+// Menu recolhível: estreito (só ícones) por padrão, expande ao passar o mouse; "Fixar" deixa sempre aberto (preferência do navegador).
+(() => { let fixo = false; try { fixo = localStorage.getItem("rlux.menuFixo") === "1"; } catch {}
+  const aplicar = () => { document.body.classList.toggle("menu-fixo", fixo); const b = $("#pin-btn"); if (b) { b.title = fixo ? "Recolher menu (expande ao passar o mouse)" : "Fixar menu aberto"; b.setAttribute("aria-label", b.title); b.classList.toggle("girado", !fixo); } };
+  $("#pin-btn")?.addEventListener("click", () => { fixo = !fixo; try { localStorage.setItem("rlux.menuFixo", fixo ? "1" : "0"); } catch {} aplicar(); });
+  aplicar(); })();
 
 let started = false;
 onAuth((perfil, msgErro) => {
