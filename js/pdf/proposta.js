@@ -1,9 +1,9 @@
 // PDF da proposta comercial — portado do legado (gerarPDF), mesmo layout.
-import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL } from "../core/pdf.js?v=20261127-175536";
-import { store } from "../core/store.js?v=20261127-175536";
-import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20261127-175536";
-import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261127-175536";
-import { toast } from "../core/ui.js?v=20261127-175536";
+import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL } from "../core/pdf.js?v=20261201-180031";
+import { store } from "../core/store.js?v=20261201-180031";
+import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20261201-180031";
+import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261201-180031";
+import { toast } from "../core/ui.js?v=20261201-180031";
 
 function numPorExtenso(n) {
   const u = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
@@ -35,20 +35,23 @@ async function imagemBase64(src) {
   } catch { return null; }
 }
 
+const DECL_1 = "Nos termos do Art. 62 da Lei 14.133/2021, declaramos que esta proposta foi elaborada de boa-fé e que temos plena capacidade para cumprir as obrigações assumidas. Declaramos, ainda, que nos responsabilizamos pela veracidade das informações prestadas e pelo cumprimento integral das condições aqui estabelecidas, nos termos da legislação vigente.";
+const DECL_2 = "Declaro que os preços contidos na proposta incluem todos os custos e despesas, e outros necessários ao cumprimento integral do objeto deste Edital e seus Anexos.";
+
 export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: true, comCodigo: true, comFicha: false }) {
   const doc = await novoDoc("landscape");
   const l = getLicit(p.licitacaoId), o = getOrgao(l.orgaoId), portal = getPortal(l.portalId);
   const total = propTotal(p);
   const { _W: W, _ML: ML, _MR: MR, _CW: CW, _H: PH } = doc;
 
-  const desenharCab = () => cabecalho(doc, "PROPOSTA COMERCIAL", "Emitida em " + new Date().toLocaleDateString("pt-BR"));
+  const readequada = !!p.readequadaEm && !!p.resultadoDisputa; const desenharCab = () => cabecalho(doc, readequada ? "PROPOSTA COMERCIAL READEQUADA" : "PROPOSTA COMERCIAL", "Emitida em " + new Date().toLocaleDateString("pt-BR"));
   const novaPagina = () => { doc.addPage(); desenharCab(); return 26; };
   const checkY = (y, h) => (y + h > PH - 10 ? novaPagina() : y);
 
   let y = desenharCab();
   y = tituloSecao(doc, y, "DADOS DA LICITAÇÃO");
   doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(50, 50, 50);
-  doc.text(`Órgão: ${toTitleCase(o.nome || "-")}     UASG: ${o.uasg || "-"}     CNPJ: ${o.cnpj || "-"}`, ML, y); y += 4.5;
+  doc.text(`Órgão: ${toTitleCase(o.nome || "-")}     UASG: ${o.uasg || "-"}${o.cnpj ? `     CNPJ: ${o.cnpj}` : ""}`, ML, y); y += 4.5;
   doc.text(`Licitação: ${l.numero || "-"}     Tipo: ${l.tipo || "-"}     Portal: ${portal.sigla || "-"}     Data Pregão: ${fmtD(l.data)}`, ML, y); y += 5;
   y = tituloSecao(doc, y, "ITENS DA PROPOSTA") - 2;
 
@@ -90,13 +93,17 @@ export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: tr
   y += 3;
 
   // declarações
-  y = checkY(y, 28); y = tituloSecao(doc, y, "DECLARAÇÕES");
+  // declarações + data/assinatura andam juntas: se não couberem, vão juntas para a próxima página (evita página só com a assinatura)
+  doc.setFont("helvetica", "normal"); doc.setFontSize(7);
+  const altDecl = (txt) => doc.splitTextToSize(txt, CW).length * 3.5;
+  const alturaBloco = 10 + altDecl(DECL_1) + 2 + altDecl(DECL_2) + 6 + 24;
+  y = checkY(y, alturaBloco); y = tituloSecao(doc, y, "DECLARAÇÕES");
   doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(55, 65, 81);
-  const d1 = doc.splitTextToSize("Nos termos do Art. 62 da Lei 14.133/2021, declaramos que esta proposta foi elaborada de boa-fé e que temos plena capacidade para cumprir as obrigações assumidas. Declaramos, ainda, que nos responsabilizamos pela veracidade das informações prestadas e pelo cumprimento integral das condições aqui estabelecidas, nos termos da legislação vigente.", CW);
+  const d1 = doc.splitTextToSize(DECL_1, CW);
   doc.text(d1, ML, y); y += d1.length * 3.5 + 2;
-  const d2 = doc.splitTextToSize("Declaro que os preços contidos na proposta incluem todos os custos e despesas, e outros necessários ao cumprimento integral do objeto deste Edital e seus Anexos.", CW);
+  const d2 = doc.splitTextToSize(DECL_2, CW);
   doc.text(d2, ML, y); y += d2.length * 3.5 + 6;
-  y = checkY(y, 18); assinatura(doc, y);
+  y = checkY(y, 24); assinatura(doc, y);
 
   // fichas técnicas
   if (opts.comFicha) {
@@ -121,8 +128,10 @@ export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: tr
     }
   }
 
+  if (opts.semSalvar) return doc;
   doc.save(`proposta_${p.num || p.id.slice(-4)}.pdf`);
   toast("PDF gerado.");
+  return doc;
 }
 
 // Itens em ordem numérica do edital (quando todos têm número); senão, a ordem da proposta
