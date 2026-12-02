@@ -1,9 +1,9 @@
 // Monitor de reequilíbrio: compara o custo gravado na proposta (época da disputa) com o custo atual do cadastro,
 // para ATAs vigentes com saldo. Gatilhos (Parâmetros): lucro atual abaixo do mínimo OU alta do custo acima do limite.
-import { store } from "./store.js?v=20261201-190438";
-import { getProp, getLicit, getOrgao, propSaldoDetalhado, ataFoiRenovada, isVencido } from "./domain.js?v=20261201-190438";
-import { getCfg, piso, encargoPct, custoVencido, diasCusto } from "./preco.js?v=20261201-190438";
-import { hojeIso } from "./utils.js?v=20261201-190438";
+import { store } from "./store.js?v=20261202-110032";
+import { getProp, getLicit, getOrgao, propSaldoDetalhado, ataFoiRenovada, isVencido } from "./domain.js?v=20261202-110032";
+import { getCfg, piso, encargoPct, custoVencido, diasCusto } from "./preco.js?v=20261202-110032";
+import { hojeIso } from "./utils.js?v=20261202-110032";
 
 export function itensEmRisco() {
   const cfg = getCfg(); const hoje = hojeIso();

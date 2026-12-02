@@ -1,7 +1,7 @@
 // Roteador por hash (#dashboard, #propostas, ...). Cada módulo registra
 // { id, titulo, grupo, icone, render(container), destroy?() }.
-import { $, $$ } from "./utils.js?v=20261201-190438";
-import { icon } from "./ui.js?v=20261201-190438";
+import { $, $$ } from "./utils.js?v=20261202-110032";
+import { icon } from "./ui.js?v=20261202-110032";
 
 const modules = new Map();
 let current = null;

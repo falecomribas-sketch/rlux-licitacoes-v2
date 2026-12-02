@@ -1,6 +1,6 @@
 // Formulários em modal + exportação Excel.
-import { openModal, closeModal, toast } from "./ui.js?v=20261201-190438";
-import { esc } from "./utils.js?v=20261201-190438";
+import { openModal, closeModal, toast } from "./ui.js?v=20261202-110032";
+import { esc } from "./utils.js?v=20261202-110032";
 
 // formModal({ titulo, corpo (html de um <form>), largura, salvarTexto, onSalvar(form, modal) })
 // Mostra o modal, liga o submit e cuida de erro/feedback. onSalvar pode lançar Error(msg).
@@ -53,12 +53,15 @@ let xlsxReady = null;
 function carregarXlsx() {
   if (window.XLSX) return Promise.resolve();
   if (xlsxReady) return xlsxReady;
-  xlsxReady = new Promise((res, rej) => {
-    const s = document.createElement("script");
-    s.src = "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js";
-    s.onload = res; s.onerror = () => rej(new Error("Não foi possível carregar o exportador de Excel."));
+  // Cópia local primeiro (não depende de CDN nem de bloqueio de rede); CDN como reserva. Falha não fica em cache: o próximo clique tenta de novo.
+  const fontes = ["js/lib/xlsx.bundle.js", "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js", "https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"];
+  const tentar = (i) => new Promise((res, rej) => {
+    if (i >= fontes.length) return rej(new Error("Não foi possível carregar o componente de Excel (sem acesso à biblioteca local nem às CDNs). Verifique a conexão e tente de novo."));
+    const s = document.createElement("script"); s.src = fontes[i];
+    s.onload = () => (window.XLSX ? res() : tentar(i + 1).then(res, rej)); s.onerror = () => { s.remove(); tentar(i + 1).then(res, rej); };
     document.head.appendChild(s);
   });
+  xlsxReady = tentar(0).catch((e) => { xlsxReady = null; throw e; });
   return xlsxReady;
 }
 
