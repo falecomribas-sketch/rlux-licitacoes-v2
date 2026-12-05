@@ -1,15 +1,15 @@
 // Documentos de habilitação: cadastro, anexos com versões, alertas de vencimento, download individual e kit (ZIP / PDF único).
-import { store, newId } from "../core/store.js?v=20261205-103723";
-import { formModal, lerForm, campo, inputTxt, inputData, inputNum, textarea, select, linha, exportarExcelFormatado } from "../core/forms.js?v=20261205-103723";
-import { toast, confirmar, closeModal, openModal, icon, tag, vazio } from "../core/ui.js?v=20261205-103723";
-import { esc, h, raw, fmtD, hojeIso, contem } from "../core/utils.js?v=20261205-103723";
-import { podeEditar, isAdmin } from "../core/auth.js?v=20261205-103723";
-import { app, storage } from "../core/firebase.js?v=20261205-103723";
+import { store, newId } from "../core/store.js?v=20261205-104715";
+import { formModal, lerForm, campo, inputTxt, inputData, inputNum, textarea, select, linha, exportarExcelFormatado } from "../core/forms.js?v=20261205-104715";
+import { toast, confirmar, closeModal, openModal, icon, tag, vazio } from "../core/ui.js?v=20261205-104715";
+import { esc, h, raw, fmtD, hojeIso, contem } from "../core/utils.js?v=20261205-104715";
+import { podeEditar, isAdmin } from "../core/auth.js?v=20261205-104715";
+import { app, storage } from "../core/firebase.js?v=20261205-104715";
 import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 const functions = getFunctions(app, "southamerica-east1");
-import { CATEGORIAS, catNome, MODELOS, modeloPorId, calcularValidade, situacao, resumoDocs } from "../core/documentos.js?v=20261205-103723";
-import { LIMITE_ANEXO } from "../core/files.js?v=20261205-103723";
+import { CATEGORIAS, catNome, MODELOS, modeloPorId, calcularValidade, situacao, resumoDocs } from "../core/documentos.js?v=20261205-104715";
+import { LIMITE_ANEXO } from "../core/files.js?v=20261205-104715";
 
 let unsub = null;
 const filtro = { sit: "todos", cat: "", q: "" };
@@ -125,9 +125,9 @@ function abrirForm(d) {
       ${linha(campo("Nome do documento", inputTxt("nome", d?.nome || "", 'required placeholder="ex.: Certidão Negativa de Débitos Trabalhistas (CNDT)"')))}
       ${linha(campo("Órgão emissor", inputTxt("emissor", d?.emissor || "")), campo("Site de emissão", inputTxt("site", d?.site || "", 'placeholder="https://…"')), campo("Número", inputTxt("numero", d?.numero || "")))}
       ${linha(campo("Data de emissão", inputData("emissao", d?.emissao || "")), `<label class="field"><span>Validade <span class="muted" id="val-dica"></span></span>${inputData("validade", d?.validade || "")}</label>`, campo("Avisar com antecedência (dias)", inputNum("avisoDias", d?.avisoDias ?? (m0?.avisoDias ?? 15), 'min="0" step="1"')))}
-      ${linha(`<label class="field field-inline" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="semValidade" ${d?.semValidade ? "checked" : ""}> <span>Documento sem validade (contrato social, atestado, RG…)</span></label>`)}
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:2px 0 10px"><input type="checkbox" name="semValidade" ${d?.semValidade ? "checked" : ""}> Documento sem validade (contrato social, atestado, RG…)</label>
       ${linha(campo("Observações", textarea("obs", d?.obs || "", 'rows="2"')))}
-      ${novo ? linha(`<div class="field"><span>Anexo (opcional agora; pode anexar depois)</span><label class="dropzone dz-anexo"><input type="file" name="arquivo" hidden accept=".pdf,.jpg,.jpeg,.png,.docx,.doc"><span class="dz-anexo-txt">Clique para anexar o PDF/imagem</span></label></div>`) : ""}`,
+      ${linha(`<div class="field"><span>${d?.anexo?.url ? "Anexo" : "Anexo (opcional agora; pode anexar depois)"}</span><label class="dropzone dz-anexo"><input type="file" name="arquivo" hidden accept=".pdf,.jpg,.jpeg,.png,.docx,.doc"><span class="dz-anexo-txt">${d?.anexo?.url ? `${icon("check", "ic-inline")} ${esc(d.anexo.nome || "anexo atual")} (v${d.anexo.versao || 1}) — clique para substituir; a versão atual fica no histórico` : "Clique para anexar o PDF/imagem"}</span></label>${d?.anexo?.url ? `<a class="help" href="${esc(d.anexo.url)}" target="_blank" rel="noopener">abrir anexo atual</a>` : ""}</div>`)}`,
     onAberto(f) {
       const dias = () => { const m = modeloPorId(f.modelo.value); return m ? m.validadeDias : (+f.dataset.validadeDias || null); };
       const recalc = (forcar) => { const m = modeloPorId(f.modelo.value); const vd = dias(); const dica = f.querySelector("#val-dica");
@@ -140,7 +140,7 @@ function abrirForm(d) {
       f.emissao.addEventListener("change", () => recalc(true)); f.semValidade.addEventListener("change", () => recalc(false));
       if (d?.validade && d?.emissao) { const dd = Math.round((new Date(d.validade) - new Date(d.emissao)) / 864e5); if (dd > 0) f.dataset.validadeDias = dd; }
       recalc(false);
-      f.querySelector(".dz-anexo input")?.addEventListener("change", (e) => { const fl = e.target.files[0]; f.querySelector(".dz-anexo-txt").textContent = fl ? `${fl.name} (${fmtKB(fl.size)}) — será enviado ao cadastrar` : "Clique para anexar o PDF/imagem"; });
+      f.querySelector(".dz-anexo input")?.addEventListener("change", (e) => { const fl = e.target.files[0]; f.querySelector(".dz-anexo-txt").textContent = fl ? `${fl.name} (${fmtKB(fl.size)}) — será enviado ao salvar` : "Clique para anexar o PDF/imagem"; });
     },
     async onSalvar(f) {
       const v = lerForm(f); if (!v.nome.trim()) throw new Error("Informe o nome do documento.");
@@ -148,7 +148,8 @@ function abrirForm(d) {
       const id = d?.id || newId(); const docs = store.get("documentos");
       const base = { ...(d || { criadoEm: new Date().toISOString(), ordem: docs.length ? Math.max(...docs.map((x) => x.ordem ?? 0)) + 1 : 0 }), id, nome: v.nome.trim(), categoria: v.categoria, modelo: v.modelo || "", emissor: v.emissor.trim(), site: v.site.trim(), numero: v.numero.trim(), emissao: v.emissao || "", validade: semValidade ? "" : (v.validade || ""), semValidade, avisoDias: +v.avisoDias || 0, obs: v.obs.trim() };
       const arq = f.querySelector('input[name=arquivo]')?.files?.[0];
-      if (arq) { toast("Enviando anexo…", "info"); base.anexo = await enviar(id, arq, 1); }
+      if (arq) { toast("Enviando anexo…", "info"); const atual = d?.anexo; const versao = (atual?.versao || (atual?.url ? 1 : 0)) + 1; base.anexo = await enviar(id, arq, versao);
+        if (atual?.url) base.versoes = [{ ...atual, validadeAntiga: d.validade || "", emissaoAntiga: d.emissao || "", numeroAntigo: d.numero || "" }, ...(d.versoes || [])].slice(0, 20); }
       await store.setItem("documentos", base); closeModal(); toast(novo ? "Documento cadastrado." : "Documento salvo.");
     },
   });
