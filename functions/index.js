@@ -240,3 +240,7 @@ exports.extrairDeclaracoes = onCall({ secrets: [ANTHROPIC_API_KEY], memory: "1Gi
     return { declaracoes: (r.declaracoes || []).map((d) => ({ titulo: String(d.titulo || "Declaração"), referencia: d.referencia || "", fase: d.fase || "outra", destinatario: d.destinatario || "", texto: String(d.texto || ""), pendencias: Array.isArray(d.pendencias) ? d.pendencias : [], quemAssina: d.quemAssina === "contador" ? "contador" : "representante", forma: d.forma === "sistema" ? "sistema" : "documento" })), observacoes: r.observacoes || "", meta: { modelo: resp.model, tokensEntrada: (uso.input_tokens || 0) + (uso.cache_read_input_tokens || 0) + (uso.cache_creation_input_tokens || 0), tokensSaida: uso.output_tokens || 0, segundos: Math.round((Date.now() - t0) / 1000), stopReason: resp.stop_reason, paginas: paginasEnviadas, paginasTotal } };
   } catch (e) { if (e instanceof HttpsError) throw e; console.error("extrairDeclaracoes:", e); throw new HttpsError("internal", `Erro no servidor: ${e.message || e}`); }
 });
+
+// Kit de habilitação (ZIP ou PDF único) — ver kit.js
+const { gerarKit } = require("./kit.js");
+exports.gerarKitDocumentos = onCall({ memory: "1GiB", timeoutSeconds: 300, cors: true, invoker: "public" }, (req) => gerarKit(req));

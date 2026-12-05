@@ -1,17 +1,18 @@
 // Dashboard — organizado por pergunta: (1) o que preciso fazer hoje, (2) como estamos no período (com comparação),
 // (3) onde ganhamos e perdemos, (4) financeiro e tendência, (5) análises complementares (recolhidas).
-import { store } from "../core/store.js?v=20261202-110032";
-import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261202-110032";
-import { icon, vazio, tag } from "../core/ui.js?v=20261202-110032";
-import { registro, base, COR_STATUS } from "../core/charts.js?v=20261202-110032";
-import { navigate } from "../core/router.js?v=20261202-110032";
-import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261202-110032";
-import { verEmail } from "./reguas.js?v=20261202-110032";
-import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261202-110032";
-import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261202-110032";
-import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261202-110032";
-import { cobAtraso } from "./cobrancas.js?v=20261202-110032";
-import { margemAtual } from "./propostas.js?v=20261202-110032";
+import { store } from "../core/store.js?v=20261205-103443";
+import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261205-103443";
+import { icon, vazio, tag } from "../core/ui.js?v=20261205-103443";
+import { registro, base, COR_STATUS } from "../core/charts.js?v=20261205-103443";
+import { navigate } from "../core/router.js?v=20261205-103443";
+import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261205-103443";
+import { verEmail } from "./reguas.js?v=20261205-103443";
+import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261205-103443";
+import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261205-103443";
+import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261205-103443";
+import { cobAtraso } from "./cobrancas.js?v=20261205-103443";
+import { margemAtual } from "./propostas.js?v=20261205-103443";
+import { resumoDocs } from "../core/documentos.js?v=20261205-103443";
 
 const reg = registro();
 let unsub = null, unsubRegua = null;
@@ -152,7 +153,10 @@ function update() {
   const propsAlerta = props.filter((p) => { const dl = getLicit(p.licitacaoId).data || (p.criadoEm || "").slice(0, 10); if (dl && dl < limIso) return false; const a = margemAtual(p); return a && (a.itensAbaixo > 0 || a.pct < 0); });
   const crmPend = crms.filter((c) => ["Agendado", "Em Contato", "Em Negociação", "Em Renovação"].includes(c.status) && c.proxCont && c.proxCont <= hojeIso());
   const tile = (n, label, sub, para, cls) => `<button class="hoje-tile ${n ? cls : "ok"}" data-act="ir" data-para="${para}"><div class="hoje-n">${n}</div><div><div class="hoje-l">${esc(label)}</div><div class="hoje-s">${n ? esc(sub) : "em dia"}</div></div><span class="hoje-arrow">›</span></button>`;
+  const rdocs = resumoDocs(store.get("documentos"), hojeIso());
+  const docTxt = rdocs.aRenovar.slice(0, 2).map((x) => `${x.d.nome.split(" (")[0].slice(0, 22)}: ${x.s.cod === "sem_anexo" ? "sem anexo" : x.s.cod === "vencido" ? "vencido" : `em ${x.s.dias} d`}`).join(" · ");
   $("#dash-hoje").innerHTML =
+    tile(rdocs.aRenovar.length, "Documentos a renovar", docTxt, "documentos", rdocs.vencidos.length || rdocs.semAnexo.length ? "bad" : "warn") +
     tile(pend.length, "Régua: contatos", "clientes a contatar", "reguas", "warn") +
     tile(cobVenc.length, "Cobranças vencidas", `${fmt(cobVal)} em atraso`, "cobrancas", "bad") +
     tile(reqs.length, "Reequilíbrio s/ retorno", reqs.length ? `mais antigo há ${diasAguardando(reqs[0])} dias` : "", "reequilibrio", "warn") +

@@ -1,25 +1,26 @@
 // Analisar edital (IA) — Etapa A: leitura do edital e dos anexos, sem gravar nada no banco.
 // Aba Resumo: 7 campos (órgão, nº, município/UF, validade, amostra, entrega, garantia) com base, documentação especial, observações.
 // Aba Itens: itens do portfólio encontrados, com página. A proposta (Etapa D) virá depois.
-import { analisarEdital, casarItens, extrairDeclaracoes } from "../core/ia.js?v=20261202-110032";
-import { gerarPdfDeclaracoes, nomeArquivoDecl } from "../pdf/declaracoes.js?v=20261202-110032";
-import { iniciarBalanco, dadosBalancoIA, temBalanco } from "../core/balanco.js?v=20261202-110032";
-import { EMPRESA } from "../core/pdf.js?v=20261202-110032";
-import { candidatosPara, nomeFamilia, historicoProduto } from "../core/casar.js?v=20261202-110032";
-import { iniciarPreco, piso, pedidoMinimoSemAjuste, custoVencido, getCfg, notaEncargo } from "../core/preco.js?v=20261202-110032";
-import { lanceDesempate } from "../core/resultados.js?v=20261202-110032";
-import { getRegras, iniciarRegras, getPrompts, iniciarPrompts } from "./parametros.js?v=20261202-110032";
-import { store } from "../core/store.js?v=20261202-110032";
-import { ssel } from "../core/ssel.js?v=20261202-110032";
-import { podeEditar, currentUser } from "../core/auth.js?v=20261202-110032";
-import { formModal, lerForm, campo, inputTxt, inputNum, inputData, select, linha, exportarExcel, exportarExcelFormatado, abrirExcel, salvarWorkbook, XL, UFS } from "../core/forms.js?v=20261202-110032";
-import { newId } from "../core/store.js?v=20261202-110032";
-import { navigate } from "../core/router.js?v=20261202-110032";
-import { opcoesOrgaos, TIPOS } from "./licitacoes.js?v=20261202-110032";
-import { toTitleCase, dataLocal, hojeIso, fmtDc } from "../core/utils.js?v=20261202-110032";
-import { toast, icon, tag, vazio, closeModal, confirmar } from "../core/ui.js?v=20261202-110032";
-import { esc, fmt, fmtNum, fmtD, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261202-110032";
-import { copiarTexto } from "../core/regua.js?v=20261202-110032";
+import { analisarEdital, casarItens, extrairDeclaracoes } from "../core/ia.js?v=20261205-103443";
+import { gerarPdfDeclaracoes, nomeArquivoDecl } from "../pdf/declaracoes.js?v=20261205-103443";
+import { iniciarBalanco, dadosBalancoIA, temBalanco } from "../core/balanco.js?v=20261205-103443";
+import { docsParaData } from "../core/documentos.js?v=20261205-103443";
+import { EMPRESA } from "../core/pdf.js?v=20261205-103443";
+import { candidatosPara, nomeFamilia, historicoProduto } from "../core/casar.js?v=20261205-103443";
+import { iniciarPreco, piso, pedidoMinimoSemAjuste, custoVencido, getCfg, notaEncargo } from "../core/preco.js?v=20261205-103443";
+import { lanceDesempate } from "../core/resultados.js?v=20261205-103443";
+import { getRegras, iniciarRegras, getPrompts, iniciarPrompts } from "./parametros.js?v=20261205-103443";
+import { store } from "../core/store.js?v=20261205-103443";
+import { ssel } from "../core/ssel.js?v=20261205-103443";
+import { podeEditar, currentUser } from "../core/auth.js?v=20261205-103443";
+import { formModal, lerForm, campo, inputTxt, inputNum, inputData, select, linha, exportarExcel, exportarExcelFormatado, abrirExcel, salvarWorkbook, XL, UFS } from "../core/forms.js?v=20261205-103443";
+import { newId } from "../core/store.js?v=20261205-103443";
+import { navigate } from "../core/router.js?v=20261205-103443";
+import { opcoesOrgaos, TIPOS } from "./licitacoes.js?v=20261205-103443";
+import { toTitleCase, dataLocal, hojeIso, fmtDc } from "../core/utils.js?v=20261205-103443";
+import { toast, icon, tag, vazio, closeModal, confirmar } from "../core/ui.js?v=20261205-103443";
+import { esc, fmt, fmtNum, fmtD, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261205-103443";
+import { copiarTexto } from "../core/regua.js?v=20261205-103443";
 
 let ultima = null, arquivos = [], ocupado = false, aba = "edital", modelo = "claude-haiku-5-5";
 const MODELOS = [["claude-haiku-5-5", "Haiku — econômico (padrão)"], ["claude-sonnet-5-5", "Sonnet — mais preciso (~3× o custo)"]];
@@ -247,11 +248,21 @@ function ligarCorr(el) {
     if (!c?.produtoId && c?.alternativas?.length) sel.enable(`Sugestões: ${c.alternativas.map((id) => store.find("produtos", id)?.codigo).filter(Boolean).join(", ")} — buscar…`); });
 }
 
+// Habilitação × data da sessão: cruza os Documentos de habilitação cadastrados com a data da sessão do edital
+function blocoHabilitacao(L) {
+  const docs = store.get("documentos"); if (!docs.length) return "";
+  const dataSessao = isoOk(L.dataSessao) ? L.dataSessao.slice(0, 10) : "";
+  const { problemas, ok } = docsParaData(docs, dataSessao || hojeIso());
+  const cor = problemas.some((p) => /vencido|sem anexo/.test(p.motivo)) ? "var(--red)" : problemas.length ? "var(--orange)" : "var(--green)";
+  return `<div class="card" style="margin-bottom:16px;border-left:3px solid ${cor}"><div class="card-body" style="font-size:13px;padding:10px 14px"><strong>Habilitação × data da sessão${dataSessao ? ` (${fmtD(dataSessao)})` : " (data não informada — comparado com hoje)"}</strong>
+    <div style="margin-top:4px">${problemas.length ? problemas.map((p) => `⚠ ${esc(p.d.nome.split(" (")[0])} <span style="color:${/vencido|sem anexo/.test(p.motivo) ? "var(--red)" : "var(--orange)"}">${esc(p.motivo)}</span>${p.d.site ? ` <a href="${esc(p.d.site)}" target="_blank" rel="noopener" style="font-size:12px">renovar ↗</a>` : ""}`).join(" · ") + ` · demais ${ok} documento(s) válidos.` : `✓ Os ${ok} documentos cadastrados estão válidos para a data.`} <a href="#documentos" style="font-size:12px">ver documentos</a></div></div></div>`;
+}
 function abaEdital(r, L) {
   const linha = (k, v, base) => `<tr><td style="width:220px"><strong>${k}</strong></td><td style="${NAO_LOC.test(v || "") ? "color:var(--muted)" : ""}">${esc(v || "—")}</td><td class="muted" style="font-size:12px;width:240px">${esc(base || "")}</td></tr>`;
   const entrega = `${L.entrega || "—"}${L.multiplosEnderecos ? " — múltiplos endereços" : ""}${L.entregaDetalhe ? ` (${L.entregaDetalhe})` : ""}`;
   const extras = [L.criterioJulgamento ? `Julgamento: ${L.criterioJulgamento}` : "", L.srp === true ? "Registro de preços" : L.srp === false ? "Não é registro de preços" : "", L.valorEstimado ? `Valor estimado: ${L.valorEstimado}` : ""].filter(Boolean);
-  return `
+  const hab = blocoHabilitacao(L);
+  return `${hab}
     <div class="card" style="margin-bottom:16px"><div class="card-head"><h2>Resumo</h2>${extras.length ? `<span class="muted" style="font-size:12.5px">${esc(extras.join(" · "))}</span>` : ""}</div><div class="card-body flush"><div class="table-wrap"><table><thead><tr><th>Campo</th><th>Resposta</th><th>Base no edital</th></tr></thead><tbody>
       ${linha("Órgão", `${L.orgao || "—"}${L.uasg && !NAO_LOC.test(L.uasg) ? ` (UASG ${L.uasg})` : ""}${cnpjDigitos(L.cnpj) ? ` · CNPJ ${cnpjFormatado(L.cnpj)}` : ""}`)}
       ${portalDe(L) ? linha("Portal da disputa", portalDe(L)) : ""}
