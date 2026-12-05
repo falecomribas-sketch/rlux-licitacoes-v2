@@ -1,7 +1,7 @@
 // Documentos de habilitação: modelos padrão, cálculo de validade e situação (válido / vencendo / vencido / sem anexo).
 // Coleção "documentos": { id, nome, categoria, modelo, emissor, site, numero, emissao, validade, semValidade, avisoDias, ordem, obs,
 //   anexo: { url, nome, tipo, tamanho, path, versao, em, por }, versoes: [anexos anteriores + {validadeAntiga}], criadoEm, _atualizadoEm }
-import { hojeIso } from "./utils.js?v=20261205-112524";
+import { hojeIso } from "./utils.js?v=20261205-141726";
 
 export const CATEGORIAS = [
   ["juridica", "Jurídica"], ["fiscal", "Fiscal / trabalhista"], ["tecnica", "Técnica"], ["economica", "Econ.-financeira"], ["pessoas", "Pessoas / sócios"], ["outros", "Outros"],
@@ -26,8 +26,6 @@ export const MODELOS = [
   { id: "atestado", nome: "Atestado de capacidade técnica", categoria: "tecnica", emissor: "Órgão / cliente atestante", site: "", validadeDias: null, avisoDias: 0, obs: "Cadastre um por atestante (ex.: Atestado — Prefeitura de X)." },
   { id: "procuracao", nome: "Procuração / documento do representante", categoria: "pessoas", emissor: "Cartório", site: "", validadeDias: 365, avisoDias: 30 },
   { id: "doc_socio", nome: "RG e CPF do sócio-administrador", categoria: "pessoas", emissor: "", site: "", validadeDias: null, avisoDias: 0 },
-  { id: "certificado_produto", nome: "Certificado de conformidade de produto (INMETRO / ENCE / Procel)", categoria: "tecnica", emissor: "Fabricante / OCP", site: "", validadeDias: null, avisoDias: 30, obs: "Cadastre um por linha de produto; informe a validade do certificado quando houver." },
-  { id: "catalogo", nome: "Catálogo / ficha técnica dos produtos", categoria: "tecnica", emissor: "Fabricante", site: "", validadeDias: null, avisoDias: 0 },
   { id: "outro", nome: "Outro documento", categoria: "outros", emissor: "", site: "", validadeDias: 90, avisoDias: 15 },
 ];
 export const modeloPorId = (id) => MODELOS.find((m) => m.id === id) || null;
@@ -87,6 +85,8 @@ export function cruzarHabilitacao(exigencias, docs, dataSessao, hoje = hojeIso()
   const ref = dataSessao && dataSessao >= hoje ? dataSessao : hoje;
   return (exigencias || []).map((x) => {
     if (x.natureza === "providencia") return { x, docs: [], status: "providencia", motivo: x.condicao || "" };
+    // certificados de produto e catálogos ficam no cadastro de Produtos, não neste módulo
+    if (x.modelo === "certificado_produto" || x.modelo === "catalogo") return { x, docs: [], status: "produto", motivo: "confira na ficha dos produtos cotados" };
     let cand = x.modelo && x.modelo !== "outro" ? docs.filter((d) => d.modelo === x.modelo) : [];
     if (!cand.length) { const pont = docs.map((d) => ({ d, n: afinidade(x, d) })).filter((p) => p.n >= 2).sort((a, b) => b.n - a.n); cand = pont.slice(0, 3).map((p) => p.d); }
     if (!cand.length) return { x, docs: [], status: "falta", motivo: "nenhum documento cadastrado corresponde" };
@@ -104,8 +104,8 @@ export function cruzarHabilitacao(exigencias, docs, dataSessao, hoje = hojeIso()
 const curto = (n) => String(n || "").split(" (")[0].slice(0, 40);
 const fmtBr = (iso) => String(iso || "").slice(0, 10).split("-").reverse().join("/");
 export function resumoHabilitacao(linhas) {
-  const c = { ok: 0, conferir: 0, atencao: 0, falta: 0, providencia: 0 }; linhas.forEach((l) => c[l.status]++);
-  const docsN = linhas.filter((l) => l.status !== "providencia").length; const atendidas = c.ok + c.conferir;
+  const c = { ok: 0, conferir: 0, atencao: 0, falta: 0, providencia: 0, produto: 0 }; linhas.forEach((l) => c[l.status]++);
+  const docsN = linhas.filter((l) => l.status !== "providencia" && l.status !== "produto").length; const atendidas = c.ok + c.conferir;
   const faltas = linhas.filter((l) => l.status === "falta").map((l) => l.x.nome); const atencoes = linhas.filter((l) => l.status === "atencao").map((l) => l.motivo);
   return { ...c, docsN, atendidas, texto: docsN ? `Habilitação: ${atendidas} de ${docsN} exigências atendidas${faltas.length ? ` — falta ${faltas.slice(0, 2).map((n) => n.toLowerCase()).join(", ")}${faltas.length > 2 ? ` (+${faltas.length - 2})` : ""}` : ""}${atencoes.length ? ` · ${atencoes[0]}${atencoes.length > 1 ? ` (+${atencoes.length - 1})` : ""}` : ""}` : "" , grave: faltas.length > 0 || atencoes.length > 0 };
 }
