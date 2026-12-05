@@ -1,9 +1,9 @@
 // PDF da ATA de Registro de Preços — portado de gerarPDFAtaCompleto.
-import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL } from "../core/pdf.js?v=20261205-103443";
-import { store } from "../core/store.js?v=20261205-103443";
-import { fmt, fmtD } from "../core/utils.js?v=20261205-103443";
-import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261205-103443";
-import { toast } from "../core/ui.js?v=20261205-103443";
+import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL } from "../core/pdf.js?v=20261205-103723";
+import { store } from "../core/store.js?v=20261205-103723";
+import { fmt, fmtD } from "../core/utils.js?v=20261205-103723";
+import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261205-103723";
+import { toast } from "../core/ui.js?v=20261205-103723";
 
 export async function gerarPdfAta(ata, p) {
   const doc = await novoDoc("landscape");
