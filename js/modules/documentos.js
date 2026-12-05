@@ -1,15 +1,15 @@
 // Documentos de habilitação: cadastro, anexos com versões, alertas de vencimento, download individual e kit (ZIP / PDF único).
-import { store, newId } from "../core/store.js?v=20261205-104715";
-import { formModal, lerForm, campo, inputTxt, inputData, inputNum, textarea, select, linha, exportarExcelFormatado } from "../core/forms.js?v=20261205-104715";
-import { toast, confirmar, closeModal, openModal, icon, tag, vazio } from "../core/ui.js?v=20261205-104715";
-import { esc, h, raw, fmtD, hojeIso, contem } from "../core/utils.js?v=20261205-104715";
-import { podeEditar, isAdmin } from "../core/auth.js?v=20261205-104715";
-import { app, storage } from "../core/firebase.js?v=20261205-104715";
+import { store, newId } from "../core/store.js?v=20261205-112524";
+import { formModal, lerForm, campo, inputTxt, inputData, inputNum, textarea, select, linha, exportarExcelFormatado } from "../core/forms.js?v=20261205-112524";
+import { toast, confirmar, closeModal, openModal, icon, tag, vazio } from "../core/ui.js?v=20261205-112524";
+import { esc, h, raw, fmtD, hojeIso, contem } from "../core/utils.js?v=20261205-112524";
+import { podeEditar, isAdmin } from "../core/auth.js?v=20261205-112524";
+import { app, storage } from "../core/firebase.js?v=20261205-112524";
 import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 const functions = getFunctions(app, "southamerica-east1");
-import { CATEGORIAS, catNome, MODELOS, modeloPorId, calcularValidade, situacao, resumoDocs } from "../core/documentos.js?v=20261205-104715";
-import { LIMITE_ANEXO } from "../core/files.js?v=20261205-104715";
+import { CATEGORIAS, catNome, MODELOS, modeloPorId, calcularValidade, situacao, resumoDocs } from "../core/documentos.js?v=20261205-112524";
+import { LIMITE_ANEXO } from "../core/files.js?v=20261205-112524";
 
 let unsub = null;
 const filtro = { sit: "todos", cat: "", q: "" };
@@ -116,17 +116,19 @@ export default {
 };
 
 // ---------- formulário ----------
-function abrirForm(d) {
-  const novo = !d; const m0 = d?.modelo ? modeloPorId(d.modelo) : null;
+export function abrirFormDocumento(d, pre) { abrirForm(d, pre); }
+function abrirForm(d, pre = null) {
+  const novo = !d; const m0 = d?.modelo ? modeloPorId(d.modelo) : null; const mp = pre?.modelo ? modeloPorId(pre.modelo) : null;
+  if (novo && pre) d = null;
   const { form } = formModal({
     titulo: novo ? "Novo documento" : `Editar documento — ${d.nome}`, largura: "lg", salvarTexto: novo ? "Cadastrar" : "Salvar",
     corpo: `
-      ${linha(campo("Modelo padrão", select("modelo", [["", "— escolher (preenche emissor, site e validade) —"], ...MODELOS.map((m) => [m.id, m.nome])], d?.modelo || "")), campo("Categoria", select("categoria", CATEGORIAS, d?.categoria || "fiscal")))}
-      ${linha(campo("Nome do documento", inputTxt("nome", d?.nome || "", 'required placeholder="ex.: Certidão Negativa de Débitos Trabalhistas (CNDT)"')))}
-      ${linha(campo("Órgão emissor", inputTxt("emissor", d?.emissor || "")), campo("Site de emissão", inputTxt("site", d?.site || "", 'placeholder="https://…"')), campo("Número", inputTxt("numero", d?.numero || "")))}
-      ${linha(campo("Data de emissão", inputData("emissao", d?.emissao || "")), `<label class="field"><span>Validade <span class="muted" id="val-dica"></span></span>${inputData("validade", d?.validade || "")}</label>`, campo("Avisar com antecedência (dias)", inputNum("avisoDias", d?.avisoDias ?? (m0?.avisoDias ?? 15), 'min="0" step="1"')))}
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:2px 0 10px"><input type="checkbox" name="semValidade" ${d?.semValidade ? "checked" : ""}> Documento sem validade (contrato social, atestado, RG…)</label>
-      ${linha(campo("Observações", textarea("obs", d?.obs || "", 'rows="2"')))}
+      ${linha(campo("Modelo padrão", select("modelo", [["", "— escolher (preenche emissor, site e validade) —"], ...MODELOS.map((m) => [m.id, m.nome])], d?.modelo || pre?.modelo || "")), campo("Categoria", select("categoria", CATEGORIAS, d?.categoria || pre?.categoria || mp?.categoria || "fiscal")))}
+      ${linha(campo("Nome do documento", inputTxt("nome", d?.nome || (mp ? mp.nome : pre?.nome) || "", 'required placeholder="ex.: Certidão Negativa de Débitos Trabalhistas (CNDT)"')))}
+      ${linha(campo("Órgão emissor", inputTxt("emissor", d?.emissor || mp?.emissor || "")), campo("Site de emissão", inputTxt("site", d?.site || mp?.site || "", 'placeholder="https://…"')), campo("Número", inputTxt("numero", d?.numero || "")))}
+      ${linha(campo("Data de emissão", inputData("emissao", d?.emissao || "")), `<label class="field"><span>Validade <span class="muted" id="val-dica"></span></span>${inputData("validade", d?.validade || "")}</label>`, campo("Avisar com antecedência (dias)", inputNum("avisoDias", d?.avisoDias ?? (m0?.avisoDias ?? mp?.avisoDias ?? 15), 'min="0" step="1"')))}
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:2px 0 10px"><input type="checkbox" name="semValidade" ${d?.semValidade || (!d && mp && mp.validadeDias === null && !/balanco/.test(mp.id)) ? "checked" : ""}> Documento sem validade (contrato social, atestado, RG…)</label>
+      ${linha(campo("Observações", textarea("obs", d?.obs || pre?.obs || "", 'rows="2"')))}
       ${linha(`<div class="field"><span>${d?.anexo?.url ? "Anexo" : "Anexo (opcional agora; pode anexar depois)"}</span><label class="dropzone dz-anexo"><input type="file" name="arquivo" hidden accept=".pdf,.jpg,.jpeg,.png,.docx,.doc"><span class="dz-anexo-txt">${d?.anexo?.url ? `${icon("check", "ic-inline")} ${esc(d.anexo.nome || "anexo atual")} (v${d.anexo.versao || 1}) — clique para substituir; a versão atual fica no histórico` : "Clique para anexar o PDF/imagem"}</span></label>${d?.anexo?.url ? `<a class="help" href="${esc(d.anexo.url)}" target="_blank" rel="noopener">abrir anexo atual</a>` : ""}</div>`)}`,
     onAberto(f) {
       const dias = () => { const m = modeloPorId(f.modelo.value); return m ? m.validadeDias : (+f.dataset.validadeDias || null); };
@@ -191,11 +193,13 @@ function verVersoes(d) {
 }
 
 // ---------- kit (ZIP / PDF único) ----------
-function abrirKit(formato) {
-  const docs = ordenados(store.get("documentos")).filter((d) => d.anexo?.url); if (!docs.length) return toast("Nenhum documento com anexo.", "aviso");
+export function gerarKitIds(formato, ids, rotulo = "") { abrirKit(formato, ids, rotulo); }
+function abrirKit(formato, soIds = null, rotulo = "") {
+  const docs = ordenados(store.get("documentos")).filter((d) => d.anexo?.url && (!soIds || soIds.includes(d.id))); if (!docs.length) return toast("Nenhum documento com anexo.", "aviso");
+  if (soIds) docs.sort((a, b) => soIds.indexOf(a.id) - soIds.indexOf(b.id));
   const hoje = hojeIso();
   formModal({
-    titulo: formato === "zip" ? "Baixar ZIP com os documentos" : "PDF único do kit de habilitação", salvarTexto: formato === "zip" ? "Gerar ZIP" : "Gerar PDF", largura: "lg",
+    titulo: (formato === "zip" ? "Baixar ZIP com os documentos" : "PDF único do kit de habilitação") + (rotulo ? ` — ${rotulo}` : ""), salvarTexto: formato === "zip" ? "Gerar ZIP" : "Gerar PDF", largura: "lg",
     corpo: `
       <p class="muted" style="font-size:12.5px;margin:0 0 10px">${formato === "zip" ? "Cada documento vira um arquivo numerado na ordem do kit." : "Capa com índice (nome, número, emissão, validade e página) e um cabeçalho discreto em cada documento. Imagens viram páginas; arquivos Word ficam de fora (aparecem no aviso)."} O arquivo é montado no servidor e baixado em seguida.</p>
       ${linha(`<label class="field field-inline" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="soValidos" checked> <span>Só documentos válidos (deixa de fora vencidos)</span></label>`, formato === "pdf" ? `<label class="field field-inline" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="capa" checked> <span>Capa com índice</span></label>` : "")}

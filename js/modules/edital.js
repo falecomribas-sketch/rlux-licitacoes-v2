@@ -1,26 +1,27 @@
 // Analisar edital (IA) — Etapa A: leitura do edital e dos anexos, sem gravar nada no banco.
 // Aba Resumo: 7 campos (órgão, nº, município/UF, validade, amostra, entrega, garantia) com base, documentação especial, observações.
 // Aba Itens: itens do portfólio encontrados, com página. A proposta (Etapa D) virá depois.
-import { analisarEdital, casarItens, extrairDeclaracoes } from "../core/ia.js?v=20261205-104715";
-import { gerarPdfDeclaracoes, nomeArquivoDecl } from "../pdf/declaracoes.js?v=20261205-104715";
-import { iniciarBalanco, dadosBalancoIA, temBalanco } from "../core/balanco.js?v=20261205-104715";
-import { docsParaData } from "../core/documentos.js?v=20261205-104715";
-import { EMPRESA } from "../core/pdf.js?v=20261205-104715";
-import { candidatosPara, nomeFamilia, historicoProduto } from "../core/casar.js?v=20261205-104715";
-import { iniciarPreco, piso, pedidoMinimoSemAjuste, custoVencido, getCfg, notaEncargo } from "../core/preco.js?v=20261205-104715";
-import { lanceDesempate } from "../core/resultados.js?v=20261205-104715";
-import { getRegras, iniciarRegras, getPrompts, iniciarPrompts } from "./parametros.js?v=20261205-104715";
-import { store } from "../core/store.js?v=20261205-104715";
-import { ssel } from "../core/ssel.js?v=20261205-104715";
-import { podeEditar, currentUser } from "../core/auth.js?v=20261205-104715";
-import { formModal, lerForm, campo, inputTxt, inputNum, inputData, select, linha, exportarExcel, exportarExcelFormatado, abrirExcel, salvarWorkbook, XL, UFS } from "../core/forms.js?v=20261205-104715";
-import { newId } from "../core/store.js?v=20261205-104715";
-import { navigate } from "../core/router.js?v=20261205-104715";
-import { opcoesOrgaos, TIPOS } from "./licitacoes.js?v=20261205-104715";
-import { toTitleCase, dataLocal, hojeIso, fmtDc } from "../core/utils.js?v=20261205-104715";
-import { toast, icon, tag, vazio, closeModal, confirmar } from "../core/ui.js?v=20261205-104715";
-import { esc, fmt, fmtNum, fmtD, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261205-104715";
-import { copiarTexto } from "../core/regua.js?v=20261205-104715";
+import { analisarEdital, casarItens, extrairDeclaracoes, extrairHabilitacao } from "../core/ia.js?v=20261205-112524";
+import { gerarPdfDeclaracoes, nomeArquivoDecl } from "../pdf/declaracoes.js?v=20261205-112524";
+import { iniciarBalanco, dadosBalancoIA, temBalanco } from "../core/balanco.js?v=20261205-112524";
+import { docsParaData, cruzarHabilitacao, resumoHabilitacao, categoriaDoTipo, catNome } from "../core/documentos.js?v=20261205-112524";
+import { abrirFormDocumento } from "./documentos.js?v=20261205-112524";
+import { EMPRESA } from "../core/pdf.js?v=20261205-112524";
+import { candidatosPara, nomeFamilia, historicoProduto } from "../core/casar.js?v=20261205-112524";
+import { iniciarPreco, piso, pedidoMinimoSemAjuste, custoVencido, getCfg, notaEncargo } from "../core/preco.js?v=20261205-112524";
+import { lanceDesempate } from "../core/resultados.js?v=20261205-112524";
+import { getRegras, iniciarRegras, getPrompts, iniciarPrompts } from "./parametros.js?v=20261205-112524";
+import { store } from "../core/store.js?v=20261205-112524";
+import { ssel } from "../core/ssel.js?v=20261205-112524";
+import { podeEditar, currentUser } from "../core/auth.js?v=20261205-112524";
+import { formModal, lerForm, campo, inputTxt, inputNum, inputData, select, linha, exportarExcel, exportarExcelFormatado, abrirExcel, salvarWorkbook, XL, UFS } from "../core/forms.js?v=20261205-112524";
+import { newId } from "../core/store.js?v=20261205-112524";
+import { navigate } from "../core/router.js?v=20261205-112524";
+import { opcoesOrgaos, TIPOS } from "./licitacoes.js?v=20261205-112524";
+import { toTitleCase, dataLocal, hojeIso, fmtDc } from "../core/utils.js?v=20261205-112524";
+import { toast, icon, tag, vazio, closeModal, confirmar } from "../core/ui.js?v=20261205-112524";
+import { esc, fmt, fmtNum, fmtD, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261205-112524";
+import { copiarTexto } from "../core/regua.js?v=20261205-112524";
 
 let ultima = null, arquivos = [], ocupado = false, aba = "edital", modelo = "claude-haiku-5-5";
 const MODELOS = [["claude-haiku-5-5", "Haiku — econômico (padrão)"], ["claude-sonnet-5-5", "Sonnet — mais preciso (~3× o custo)"]];
@@ -105,6 +106,7 @@ function semaforo(r) {
   if (R.multiplosEnderecos) amarelo.push("Múltiplos endereços de entrega");
   if (sim(R.garantiaContratual)) amarelo.push("Garantia contratual");
   (r.documentacaoEspecial || []).forEach((d) => amarelo.push(d.documento));
+  if (r.habilitacao?.length) { const rh = resumoHabilitacao(cruzarHabilitacao(r.habilitacao, store.get("documentos"), isoOk(R.dataSessao) ? R.dataSessao.slice(0, 10) : "")); if (rh.texto) (rh.grave ? vermelho : amarelo).unshift(rh.texto); }
   if (vermelho.length) return { cor: "tag-red", txt: "Atenção antes de participar", lista: vermelho.concat(amarelo) };
   if (amarelo.length) return { cor: "tag-amber", txt: "Participar com cuidado", lista: amarelo };
   return { cor: "tag-green", txt: "Sem exigências incomuns", lista: [] };
@@ -123,11 +125,12 @@ function mostrar(el) {
       <div style="text-align:right;max-width:420px">${tag(s.txt, s.cor)}${s.lista.length ? `<ul class="muted" style="font-size:12px;margin:6px 0 0;padding-left:18px;text-align:left">${s.lista.slice(0, 4).map((x) => `<li>${esc(x.length > 90 ? x.slice(0, 87) + "…" : x)}</li>`).join("")}${s.lista.length > 4 ? `<li>+ ${s.lista.length - 4} — veja o alerta completo abaixo</li>` : ""}</ul>` : ""}</div>
     </div>
     ${semTexto.length ? `<div class="card-body" style="padding-top:0"><div class="info-box" style="border-color:var(--amber)"><div><div class="k">PDF lido por imagem — confira as referências</div>${semTexto.map((d) => `${esc(d.nome)}: ${d.semTexto} de ${d.paginas} páginas sem texto`).join(" · ")}</div></div></div>` : ""}</div>
-    <div class="tabs"><button class="tab ${aba === "edital" ? "active" : ""}" data-act="aba" data-id="edital">Resumo do edital</button><button class="tab ${aba === "itens" ? "active" : ""}" data-act="aba" data-id="itens">Itens do portfólio (${(r.itens || []).length})</button><button class="tab ${aba === "corr" ? "active" : ""}" data-act="aba" data-id="corr">Correspondência${r.correspondencia ? ` (${r.correspondencia.filter((c) => c.produtoId).length}/${(r.itens || []).length})` : ""}</button><button class="tab ${aba === "decl" ? "active" : ""}" data-act="aba" data-id="decl">Declarações${r.declaracoes ? ` (${r.declaracoes.length})` : ""}</button></div>
-    ${aba === "edital" ? abaEdital(r, L) : aba === "itens" ? abaItens(r) : aba === "decl" ? abaDecl(r) : abaCorr(r, el)}
+    <div class="tabs"><button class="tab ${aba === "edital" ? "active" : ""}" data-act="aba" data-id="edital">Resumo do edital</button><button class="tab ${aba === "itens" ? "active" : ""}" data-act="aba" data-id="itens">Itens do portfólio (${(r.itens || []).length})</button><button class="tab ${aba === "corr" ? "active" : ""}" data-act="aba" data-id="corr">Correspondência${r.correspondencia ? ` (${r.correspondencia.filter((c) => c.produtoId).length}/${(r.itens || []).length})` : ""}</button><button class="tab ${aba === "decl" ? "active" : ""}" data-act="aba" data-id="decl">Declarações${r.declaracoes ? ` (${r.declaracoes.length})` : ""}</button><button class="tab ${aba === "hab" ? "active" : ""}" data-act="aba" data-id="hab">Habilitação${r.habilitacao ? ` (${r.habilitacao.length})` : ""}</button></div>
+    ${aba === "edital" ? abaEdital(r, L) : aba === "itens" ? abaItens(r) : aba === "decl" ? abaDecl(r) : aba === "hab" ? abaHab(r) : abaCorr(r, el)}
     <p class="muted" style="font-size:11.5px;margin-top:12px">${esc(m.modelo || "")} · ${m.paginas || 0} página(s) · ${fmtNum((m.tokensEntrada || 0) + (m.tokensCache || 0))} tokens lidos · ${fmtNum(m.tokensSaida)} gerados${(r.documentos || []).some((d) => d.modo === "pdf") ? " · <strong>modo PDF (escaneado)</strong>" : ""} · ${m.segundos || 0}s${m.stopReason === "max_tokens" ? (m.complementoResumo ? " · <strong style=\"color:var(--amber-txt)\">lista de itens pode estar incompleta (limite de resposta); resumo obtido em 2ª chamada</strong>" : " · <strong style=\"color:var(--red)\">resposta truncada — edital muito extenso, divida os PDFs</strong>") : ""} · arquivos: ${esc((r.arquivosNomes || []).join(", "))}</p>`;
   if (aba === "corr") ligarCorr(el);
   if (aba === "decl") ligarDecl(el);
+  if (aba === "hab") ligarHab(el);
 }
 
 // ---------- Etapa C: correspondência ----------
@@ -511,6 +514,56 @@ function abaDecl(r) {
         <label class="field" style="margin:0"><span>Texto</span><textarea data-decl="texto" data-i="${i}" rows="${Math.min(14, Math.max(5, Math.ceil((d.texto || "").length / 110)))}" style="font-size:13px;line-height:1.5;resize:vertical">${esc(d.texto || "")}</textarea></label>
       </div></div>`).join("")}
   </div></div>`;
+}
+// ---------- Habilitação: exigências do edital × documentos cadastrados ----------
+let gerandoHab = false;
+const TIPO_HAB = { juridica: "Jurídica", fiscal: "Fiscal / trabalhista", tecnica: "Técnica", economica: "Econ.-financeira", providencia: "Providência" };
+const ST_HAB = { ok: ["Temos e vale", "var(--green)"], conferir: ["Temos · conferir condição", "var(--green)"], atencao: ["Temos, mas atenção", "var(--orange)"], falta: ["Não temos", "var(--red)"], providencia: ["Providência", "var(--muted)"] };
+function abaHab(r) {
+  const xs = r.habilitacao; const R = r.resumo || {}; const dataSessao = isoOk(R.dataSessao) ? R.dataSessao.slice(0, 10) : "";
+  const cab = `<div class="card-head"><h2>Exigências de habilitação × documentos cadastrados</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${xs?.length ? `<button class="btn btn-ghost btn-sm" data-act="hab-reconferir" title="Refaz só o cruzamento com o cadastro (sem IA)">${icon("refresh")} Reconferir com o cadastro</button><button class="btn btn-ghost btn-sm" data-act="hab-kit" title="PDF único só com os documentos exigidos neste edital, na ordem do edital">${icon("print")} PDF único só com os exigidos</button>` : ""}<button class="btn ${xs ? "btn-ghost" : "btn-primary"} btn-sm" data-act="hab-gerar" ${gerandoHab ? "disabled" : ""}>${gerandoHab ? `<span class="spin"></span> Lendo o edital…` : xs ? `${icon("refresh")} Verificar de novo com a IA` : `${icon("bulb")} Verificar documentação com a IA`}</button></div></div>`;
+  if (!xs) return `<div class="card">${cab}<div class="card-body"><p class="muted" style="margin:0;font-size:13px">Só quando você pedir: a IA relê as páginas de habilitação/qualificação dos PDFs desta análise, lista cada exigência (com item, página, prazo de emissão e condições) e o sistema cruza com os <a href="#documentos">Documentos de habilitação</a> cadastrados — mostrando o que temos e vale, o que precisa de atenção e o que falta. O resultado fica salvo na análise; reconferir com o cadastro depois não usa IA.${!store.get("documentos").length ? " <strong>Ainda não há documentos cadastrados</strong> — cadastre-os primeiro para o cruzamento funcionar." : ""}</p></div></div>`;
+  const linhas = cruzarHabilitacao(xs, store.get("documentos"), dataSessao); const rh = resumoHabilitacao(linhas);
+  const dot = (cor) => `<span class="doc-dot" style="background:${cor};display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle"></span>`;
+  const fundo = { atencao: "var(--orange-bg)", falta: "var(--red-bg)" };
+  return `<div class="card">${cab}
+    <div class="card-body" style="padding:10px 16px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;border-bottom:1px solid var(--line)">
+      <span style="color:var(--green);font-weight:600">${dot("var(--green)")}${rh.ok + rh.conferir} temos e vale</span><span style="color:var(--orange);font-weight:600">${dot("var(--orange)")}${rh.atencao} temos, mas atenção</span><span style="color:var(--red);font-weight:600">${dot("var(--red)")}${rh.falta} não temos</span><span class="muted" style="font-weight:600">${dot("var(--line-2)")}${rh.providencia} providências (não são documento)</span>
+      <span class="muted" style="margin-left:auto">${dataSessao ? `sessão ${fmtD(dataSessao)} · ` : "sem data da sessão · "}comparação feita hoje, ${fmtD(hojeIso())}${r.habilitacaoMeta?.paginasEnviadas ? ` · IA leu ${r.habilitacaoMeta.paginasEnviadas} de ${r.habilitacaoMeta.paginasTotal} páginas` : ""}</span></div>
+    <div class="table-wrap"><table><thead><tr><th style="width:140px">Fase</th><th>Exigência do edital</th><th>Condição do edital</th><th>Documento cadastrado</th><th>Situação</th><th style="width:150px"></th></tr></thead><tbody>
+      ${linhas.map((l, i) => { const [stTxt, cor] = ST_HAB[l.status]; const x = l.x; return `<tr style="${fundo[l.status] ? `background:${fundo[l.status]}` : ""}">
+        <td><span class="tag tag-gray">${TIPO_HAB[x.tipo] || "Outra"}</span>${x.quando ? `<div class="muted" style="font-size:11px;margin-top:3px">${esc(x.quando)}</div>` : ""}</td>
+        <td><strong>${esc(x.nome)}</strong><div class="muted" style="font-size:11px">${esc(x.referencia || "")}</div>${x.descricao && x.descricao !== x.nome ? `<div class="muted" style="font-size:11.5px;margin-top:2px">${esc(x.descricao.slice(0, 220))}</div>` : ""}</td>
+        <td style="font-size:12.5px">${[x.prazoEmissaoDias ? `Emitido há no máximo <strong>${x.prazoEmissaoDias} dias</strong>` : "", x.condicao ? esc(x.condicao) : ""].filter(Boolean).join("<br>") || '<span class="muted">—</span>'}</td>
+        <td style="font-size:12.5px">${l.docs.length ? l.docs.map((d) => `${esc(d.nome.split(" (")[0])} <span class="muted" style="font-size:11px">${d.semValidade ? "sem validade" : d.validade ? `validade ${fmtD(d.validade)}` : "sem data"}${d.anexo?.versao ? ` · v${d.anexo.versao}` : ""}</span>`).join("<br>") : `<span class="muted">${l.status === "providencia" ? "não é documento do cadastro" : "nenhum documento corresponde"}</span>`}</td>
+        <td><span style="color:${cor};font-weight:600;font-size:12px">${dot(l.status === "providencia" ? "var(--line-2)" : cor)}${stTxt}</span>${l.motivo ? `<div class="muted" style="font-size:11px;margin-top:2px">${esc(l.motivo)}</div>` : ""}</td>
+        <td style="text-align:right;white-space:nowrap">${l.status === "falta" ? `<button class="btn btn-primary btn-sm" data-act="hab-cadastrar" data-i="${i}">Cadastrar</button>` : ""}${l.status === "atencao" && l.docs[0]?.site ? `<a class="btn btn-primary btn-sm" href="${esc(l.docs[0].site)}" target="_blank" rel="noopener">Renovar ↗</a>` : ""}${l.status === "atencao" && !l.docs[0]?.site ? `<a class="btn btn-ghost btn-sm" href="#documentos">Ver documento</a>` : ""}${l.status === "providencia" && /declara/i.test(x.nome + x.descricao) ? `<button class="btn btn-ghost btn-sm" data-act="aba" data-id="decl">Ver declarações</button>` : ""}</td></tr>`; }).join("")}
+    </tbody></table></div>
+    ${r.habilitacaoObs ? `<div class="card-body" style="font-size:12.5px;border-top:1px solid var(--line)"><strong>Observações da IA:</strong> ${esc(r.habilitacaoObs)}</div>` : ""}</div>`;
+}
+function ligarHab(el) {
+  const box = el.querySelector("#resultado"); if (!box || box._habLigado) return; box._habLigado = true;
+  box.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-act]"); if (!b) return; const act = b.dataset.act; const r = ultima; if (!r) return;
+    if (act === "hab-gerar") {
+      if (!r.arquivos?.length) return toast("Esta análise não tem os PDFs guardados — analise o edital novamente.", "erro", 7000);
+      if (r.habilitacao && !await confirmar("Verificar de novo com a IA? A lista atual de exigências será substituída (gasta tokens).")) return;
+      gerandoHab = true; mostrar(el);
+      try {
+        const Lr = r.resumo || {}; const certame = { "Órgão": limparNaoLoc(Lr.orgao), "Modalidade": modalidadeCurta(Lr.modalidade), "Número": numeroCurto(Lr.numero), "Município/UF": [Lr.municipio, Lr.estado].filter(Boolean).join("/"), "Objeto": limparNaoLoc(Lr.objeto), "Data da sessão": Lr.dataSessao || "" };
+        const res = await extrairHabilitacao(r.arquivos, { certame, prompt: getPrompts().habilitacao, modelo });
+        r.habilitacao = res.exigencias || []; r.habilitacaoObs = res.observacoes || ""; r.habilitacaoMeta = { ...(res.meta || {}), em: new Date().toISOString() }; registrarUso(r, "habilitacao", res.meta);
+        await salvarAnalise(r); if (ultima !== r) { gerandoHab = false; toast("Checklist pronto na análise anterior (você trocou de análise enquanto a IA lia).", "aviso", 9000); return; }
+        const rh = resumoHabilitacao(cruzarHabilitacao(r.habilitacao, store.get("documentos"), isoOk(Lr.dataSessao) ? Lr.dataSessao.slice(0, 10) : ""));
+        toast(`${r.habilitacao.length} exigência(s) localizada(s) · ${rh.atendidas} de ${rh.docsN} atendidas${rh.falta ? ` · ${rh.falta} faltando` : ""}.`, rh.falta ? "aviso" : "ok", 8000);
+      } catch (err) { toast(err.message || String(err), "erro", 9000); }
+      gerandoHab = false; mostrar(el); return;
+    }
+    if (act === "hab-reconferir") { mostrar(el); toast("Cruzamento refeito com o cadastro atual."); return; }
+    if (act === "hab-cadastrar") { const x = r.habilitacao[+b.dataset.i]; if (!x) return; abrirFormDocumento(null, { modelo: x.modelo && x.modelo !== "outro" ? x.modelo : "", nome: x.nome, categoria: categoriaDoTipo(x.tipo), obs: `Exigido no ${numeroCurto(r.resumo?.numero) || "edital"} — ${x.referencia || ""}${x.condicao ? ` · ${x.condicao}` : ""}` }); return; }
+    if (act === "hab-kit") { const linhas = cruzarHabilitacao(r.habilitacao, store.get("documentos"), ""); const ids = []; linhas.forEach((l) => l.docs.forEach((d) => { if (d.anexo?.url && !ids.includes(d.id)) ids.push(d.id); })); if (!ids.length) return toast("Nenhum documento exigido tem anexo cadastrado.", "aviso");
+      const { gerarKitIds } = await import("./documentos.js?v=20261205-112524"); gerarKitIds("pdf", ids, `kit do ${numeroCurto(r.resumo?.numero) || "edital"}`); return; }
+  });
 }
 function ligarDecl(el) {
   const box = el.querySelector("#resultado"); if (!box || box._declLigado) return; box._declLigado = true;

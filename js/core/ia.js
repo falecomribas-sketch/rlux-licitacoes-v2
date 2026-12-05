@@ -1,9 +1,9 @@
 // Ponte com as funções de servidor (IA). O navegador nunca vê a chave da API:
 // envia os PDFs para o Storage e pede ao servidor que analise.
-import { app, storage } from "./firebase.js?v=20261205-104715";
+import { app, storage } from "./firebase.js?v=20261205-112524";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 import { ref, uploadBytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
-import { newId } from "./store.js?v=20261205-104715";
+import { newId } from "./store.js?v=20261205-112524";
 
 const functions = getFunctions(app, "southamerica-east1");
 export const LIMITE_PDF = 30 * 1024 * 1024;
@@ -45,4 +45,10 @@ export async function extrairDeclaracoes(arquivos, { empresa, prompt, modelo, ce
   const fn = httpsCallable(functions, "extrairDeclaracoes", { timeout: 540000 });
   try { const r = await fn({ arquivos, empresa, certame, prompt: prompt || undefined, modelo }); return r.data; }
   catch (e) { const msg = (e?.message || String(e)).replace(/^FirebaseError:\s*/, ""); if (/not-found|NOT_FOUND|404/i.test(msg) && !/Storage/.test(msg)) throw new Error("A função de declarações ainda não foi publicada no servidor."); if (/deadline|timeout|504|internal/i.test(msg) && !/Falha na IA|Erro no servidor/.test(msg)) throw new Error("A leitura das declarações demorou demais e foi interrompida pelo servidor. Tente de novo; se repetir, troque o modelo para Haiku ou me avise informando o edital."); throw new Error(msg); }
+}
+
+export async function extrairHabilitacao(arquivos, { prompt, modelo, certame } = {}) {
+  const fn = httpsCallable(functions, "extrairHabilitacao", { timeout: 540000 });
+  try { const r = await fn({ arquivos, certame, prompt: prompt || undefined, modelo }); return r.data; }
+  catch (e) { const msg = (e?.message || String(e)).replace(/^FirebaseError:\s*/, ""); if (/not-found|NOT_FOUND|404/i.test(msg) && !/Storage/.test(msg)) throw new Error("A função de habilitação ainda não foi publicada no servidor."); if (/deadline|timeout/i.test(msg)) throw new Error("A IA demorou demais lendo o edital. Tente de novo."); throw new Error(msg); }
 }

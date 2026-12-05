@@ -122,3 +122,26 @@ const TOOL_DECL = {
 };
 module.exports.systemPromptDeclaracoes = systemPromptDeclaracoes;
 module.exports.TOOL_DECL = TOOL_DECL;
+
+// ---------- Checklist de habilitação ----------
+const CAUDA_HAB = "\n\nResponda SOMENTE chamando a ferramenta registrar_habilitacao.";
+function systemPromptHabilitacao(custom, certame) {
+  const lista = (o) => Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => `- ${k}: ${v}`).join("\n") || "- (não informado)";
+  return textoPrompt(custom, PROMPTS_PADRAO.habilitacao).replaceAll("{{certame}}", lista(certame)) + CAUDA_HAB;
+}
+const TOOL_HAB = {
+  name: "registrar_habilitacao", description: "Registra as exigências de habilitação e providências do edital.",
+  input_schema: { type: "object", required: ["exigencias"], properties: {
+    exigencias: { type: "array", items: { type: "object", required: ["tipo", "nome", "descricao", "referencia", "natureza", "modelo"], properties: {
+      tipo: { type: "string", enum: ["juridica", "fiscal", "tecnica", "economica", "providencia"] },
+      nome: { type: "string", description: "Nome curto (ex.: Certidão negativa de falência)" }, descricao: { type: "string", description: "Texto fiel do edital, resumido" },
+      referencia: { type: "string", description: "item/cláusula e página, ex.: item 9.4.3 · p. 16" },
+      prazoEmissaoDias: { type: "integer", description: "Prazo máximo de emissão em dias, só quando o edital fixa" },
+      condicao: { type: "string", description: "Quantitativo mínimo, índices, percentuais, valores ou regra especial; vazio se não houver" },
+      natureza: { type: "string", enum: ["documento", "providencia"] },
+      modelo: { type: "string", enum: ["cnd_federal", "crf_fgts", "cndt", "cnd_estadual", "cnd_municipal", "sicaf", "falencia", "balanco", "contrato_social", "cnpj", "inscricao_estadual", "alvara", "simples", "atestado", "procuracao", "doc_socio", "certificado_produto", "catalogo", "outro"] },
+      quando: { type: "string", description: "Momento: com a proposta, na habilitação, após a vitória, na contratação" } } } },
+    observacoes: { type: "string" } } },
+};
+module.exports.systemPromptHabilitacao = systemPromptHabilitacao;
+module.exports.TOOL_HAB = TOOL_HAB;

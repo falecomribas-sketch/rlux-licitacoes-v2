@@ -1,7 +1,7 @@
 // Documentos de habilitação: modelos padrão, cálculo de validade e situação (válido / vencendo / vencido / sem anexo).
 // Coleção "documentos": { id, nome, categoria, modelo, emissor, site, numero, emissao, validade, semValidade, avisoDias, ordem, obs,
 //   anexo: { url, nome, tipo, tamanho, path, versao, em, por }, versoes: [anexos anteriores + {validadeAntiga}], criadoEm, _atualizadoEm }
-import { hojeIso } from "./utils.js?v=20261205-104715";
+import { hojeIso } from "./utils.js?v=20261205-112524";
 
 export const CATEGORIAS = [
   ["juridica", "Jurídica"], ["fiscal", "Fiscal / trabalhista"], ["tecnica", "Técnica"], ["economica", "Econ.-financeira"], ["pessoas", "Pessoas / sócios"], ["outros", "Outros"],
@@ -26,6 +26,8 @@ export const MODELOS = [
   { id: "atestado", nome: "Atestado de capacidade técnica", categoria: "tecnica", emissor: "Órgão / cliente atestante", site: "", validadeDias: null, avisoDias: 0, obs: "Cadastre um por atestante (ex.: Atestado — Prefeitura de X)." },
   { id: "procuracao", nome: "Procuração / documento do representante", categoria: "pessoas", emissor: "Cartório", site: "", validadeDias: 365, avisoDias: 30 },
   { id: "doc_socio", nome: "RG e CPF do sócio-administrador", categoria: "pessoas", emissor: "", site: "", validadeDias: null, avisoDias: 0 },
+  { id: "certificado_produto", nome: "Certificado de conformidade de produto (INMETRO / ENCE / Procel)", categoria: "tecnica", emissor: "Fabricante / OCP", site: "", validadeDias: null, avisoDias: 30, obs: "Cadastre um por linha de produto; informe a validade do certificado quando houver." },
+  { id: "catalogo", nome: "Catálogo / ficha técnica dos produtos", categoria: "tecnica", emissor: "Fabricante", site: "", validadeDias: null, avisoDias: 0 },
   { id: "outro", nome: "Outro documento", categoria: "outros", emissor: "", site: "", validadeDias: 90, avisoDias: 15 },
 ];
 export const modeloPorId = (id) => MODELOS.find((m) => m.id === id) || null;
@@ -70,3 +72,41 @@ export function docsParaData(docs, dataIso) {
   });
   return { problemas, ok };
 }
+
+// ---------- Cruzamento: exigências do edital (IA) × documentos cadastrados ----------
+const TIPO_CAT = { juridica: "juridica", fiscal: "fiscal", tecnica: "tecnica", economica: "economica", providencia: "outros" };
+const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const PALAVRAS_FRACAS = new Set(["certidao", "negativa", "prova", "regularidade", "documento", "documentos", "comprovante", "copia", "copias", "para", "com", "dos", "das", "de", "do", "da", "e", "ou", "em", "ao", "a", "o", "que", "nao", "ultimo", "ultima", "atual", "vigente", "valida", "emitida", "emitido"]);
+const tokens = (t) => norm(t).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !PALAVRAS_FRACAS.has(w));
+function afinidade(exig, doc) {
+  const a = new Set(tokens(exig.nome + " " + exig.descricao)), b = tokens(doc.nome + " " + (doc.emissor || "")); let n = 0; b.forEach((w) => { if (a.has(w)) n++; });
+  return n;
+}
+// Devolve [{ x, docs:[...], status: "ok"|"atencao"|"falta"|"providencia", motivo }]
+export function cruzarHabilitacao(exigencias, docs, dataSessao, hoje = hojeIso()) {
+  const ref = dataSessao && dataSessao >= hoje ? dataSessao : hoje;
+  return (exigencias || []).map((x) => {
+    if (x.natureza === "providencia") return { x, docs: [], status: "providencia", motivo: x.condicao || "" };
+    let cand = x.modelo && x.modelo !== "outro" ? docs.filter((d) => d.modelo === x.modelo) : [];
+    if (!cand.length) { const pont = docs.map((d) => ({ d, n: afinidade(x, d) })).filter((p) => p.n >= 2).sort((a, b) => b.n - a.n); cand = pont.slice(0, 3).map((p) => p.d); }
+    if (!cand.length) return { x, docs: [], status: "falta", motivo: "nenhum documento cadastrado corresponde" };
+    const motivos = []; let nivel = "ok";
+    cand.forEach((d) => {
+      const s = situacao(d, hoje);
+      if (s.cod === "sem_anexo") { nivel = "atencao"; motivos.push(`${curto(d.nome)}: sem anexo`); return; }
+      if (!d.semValidade && d.validade && d.validade < ref) { nivel = "atencao"; motivos.push(`${curto(d.nome)}: ${d.validade < hoje ? "vencido" : `vence ${fmtBr(d.validade)}, antes da sessão`}`); }
+      if (x.prazoEmissaoDias && d.emissao) { const idade = Math.round((new Date(ref + "T12:00:00") - new Date(d.emissao + "T12:00:00")) / 864e5); if (idade > x.prazoEmissaoDias) { nivel = "atencao"; motivos.push(`${curto(d.nome)}: emitido há ${idade} dias; o edital aceita até ${x.prazoEmissaoDias}`); } }
+    });
+    if (nivel === "ok" && x.condicao) { nivel = "conferir"; motivos.push(`conferir condição: ${x.condicao}`); }
+    return { x, docs: cand, status: nivel, motivo: motivos.join(" · ") };
+  });
+}
+const curto = (n) => String(n || "").split(" (")[0].slice(0, 40);
+const fmtBr = (iso) => String(iso || "").slice(0, 10).split("-").reverse().join("/");
+export function resumoHabilitacao(linhas) {
+  const c = { ok: 0, conferir: 0, atencao: 0, falta: 0, providencia: 0 }; linhas.forEach((l) => c[l.status]++);
+  const docsN = linhas.filter((l) => l.status !== "providencia").length; const atendidas = c.ok + c.conferir;
+  const faltas = linhas.filter((l) => l.status === "falta").map((l) => l.x.nome); const atencoes = linhas.filter((l) => l.status === "atencao").map((l) => l.motivo);
+  return { ...c, docsN, atendidas, texto: docsN ? `Habilitação: ${atendidas} de ${docsN} exigências atendidas${faltas.length ? ` — falta ${faltas.slice(0, 2).map((n) => n.toLowerCase()).join(", ")}${faltas.length > 2 ? ` (+${faltas.length - 2})` : ""}` : ""}${atencoes.length ? ` · ${atencoes[0]}${atencoes.length > 1 ? ` (+${atencoes.length - 1})` : ""}` : ""}` : "" , grave: faltas.length > 0 || atencoes.length > 0 };
+}
+export const categoriaDoTipo = (t) => TIPO_CAT[t] || "outros";

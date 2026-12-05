@@ -1,17 +1,17 @@
 // Empenhos. Campos: id, propostaId | adesaoId, numero, data, valorRecebido (valor do empenho),
 // itensRecebidos[] (qtd por item, na ordem dos itens da proposta/adesão), arqData
-import { store, newId } from "../core/store.js?v=20261205-104715";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261205-104715";
-import { formModal, lerForm, campo, inputTxt, inputData, linha, exportarExcel } from "../core/forms.js?v=20261205-104715";
-import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261205-104715";
-import { esc, fmt, fmtD, fmtNum, toTitleCase } from "../core/utils.js?v=20261205-104715";
-import { podeEditar } from "../core/auth.js?v=20261205-104715";
-import { getLicit, getOrgao, getProp, getPortal, getAta, propTotal, deduzirPapel, papelNome } from "../core/domain.js?v=20261205-104715";
-import { ssel } from "../core/ssel.js?v=20261205-104715";
-import { opcoesOrgaos } from "./licitacoes.js?v=20261205-104715";
-import { opcoesPropostas } from "./atas.js?v=20261205-104715";
-import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261205-104715";
-import { gerarPdfEmpenho } from "../pdf/empenho.js?v=20261205-104715";
+import { store, newId } from "../core/store.js?v=20261205-112524";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261205-112524";
+import { formModal, lerForm, campo, inputTxt, inputData, linha, exportarExcel } from "../core/forms.js?v=20261205-112524";
+import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261205-112524";
+import { esc, fmt, fmtD, fmtNum, toTitleCase } from "../core/utils.js?v=20261205-112524";
+import { podeEditar } from "../core/auth.js?v=20261205-112524";
+import { getLicit, getOrgao, getProp, getPortal, getAta, propTotal, deduzirPapel, papelNome } from "../core/domain.js?v=20261205-112524";
+import { ssel } from "../core/ssel.js?v=20261205-112524";
+import { opcoesOrgaos } from "./licitacoes.js?v=20261205-112524";
+import { opcoesPropostas } from "./atas.js?v=20261205-112524";
+import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261205-112524";
+import { gerarPdfEmpenho } from "../pdf/empenho.js?v=20261205-112524";
 
 let unsub = null, periodo = "mes";
 
