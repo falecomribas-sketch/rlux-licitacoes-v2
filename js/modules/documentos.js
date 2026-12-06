@@ -1,15 +1,15 @@
 // Documentos de habilitação: cadastro, anexos com versões, alertas de vencimento, download individual e kit (ZIP / PDF único).
-import { store, newId } from "../core/store.js?v=20261206-135331";
-import { formModal, lerForm, campo, inputTxt, inputData, inputNum, textarea, select, linha, exportarExcelFormatado } from "../core/forms.js?v=20261206-135331";
-import { toast, confirmar, closeModal, openModal, icon, tag, vazio } from "../core/ui.js?v=20261206-135331";
-import { esc, h, raw, fmtD, hojeIso, contem } from "../core/utils.js?v=20261206-135331";
-import { podeEditar, isAdmin } from "../core/auth.js?v=20261206-135331";
-import { app, storage } from "../core/firebase.js?v=20261206-135331";
+import { store, newId } from "../core/store.js?v=20261206-140630";
+import { formModal, lerForm, campo, inputTxt, inputData, inputNum, textarea, select, linha, exportarExcelFormatado } from "../core/forms.js?v=20261206-140630";
+import { toast, confirmar, closeModal, openModal, icon, tag, vazio } from "../core/ui.js?v=20261206-140630";
+import { esc, h, raw, fmtD, hojeIso, contem } from "../core/utils.js?v=20261206-140630";
+import { podeEditar, isAdmin } from "../core/auth.js?v=20261206-140630";
+import { app, storage } from "../core/firebase.js?v=20261206-140630";
 import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 const functions = getFunctions(app, "southamerica-east1");
-import { CATEGORIAS, catNome, MODELOS, modeloPorId, calcularValidade, situacao, resumoDocs } from "../core/documentos.js?v=20261206-135331";
-import { LIMITE_ANEXO } from "../core/files.js?v=20261206-135331";
+import { CATEGORIAS, catNome, MODELOS, modeloPorId, calcularValidade, situacao, resumoDocs } from "../core/documentos.js?v=20261206-140630";
+import { LIMITE_ANEXO } from "../core/files.js?v=20261206-140630";
 
 let unsub = null;
 const filtro = { sit: "todos", cat: "", q: "" };
@@ -138,7 +138,7 @@ function abrirForm(d, pre = null) {
         dica.textContent = vd ? `(calculada: ${vd} dias — editável)` : m && m.validadeDias === null ? "(modelo sem validade)" : ""; };
       f.modelo.addEventListener("change", () => { const m = modeloPorId(f.modelo.value); if (!m) return;
         if (!f.nome.value || novo) f.nome.value = m.nome; f.categoria.value = m.categoria; if (!f.emissor.value || novo) f.emissor.value = m.emissor; if (!f.site.value || novo) f.site.value = m.site;
-        f.avisoDias.value = m.avisoDias; f.semValidade.checked = m.validadeDias === null && !/balanco/.test(m.id); if (m.obs && !f.obs.value) f.obs.value = m.obs; recalc(true); });
+        f.avisoDias.value = m.avisoDias; const semVal = m.validadeDias === null && !/balanco/.test(m.id); f.semValidade.checked = semVal; if (semVal || m.validadeDias) f.validade.value = ""; if (m.obs && !f.obs.value) f.obs.value = m.obs; recalc(true); });
       f.emissao.addEventListener("change", () => recalc(true)); f.semValidade.addEventListener("change", () => recalc(false));
       if (d?.validade && d?.emissao) { const dd = Math.round((new Date(d.validade) - new Date(d.emissao)) / 864e5); if (dd > 0) f.dataset.validadeDias = dd; }
       recalc(false);
