@@ -1,6 +1,6 @@
 // PDF das declarações exigidas no edital, no papel timbrado da RLUX.
-import { novoDoc, carregarTimbrado, aplicarTimbrado, EMPRESA, dataExtenso, ESCURO } from "../core/pdf.js?v=20261206-134823";
-import { balancoPronto } from "../core/balanco.js?v=20261206-134823";
+import { novoDoc, carregarTimbrado, aplicarTimbrado, EMPRESA, dataExtenso, ESCURO } from "../core/pdf.js?v=20261206-135331";
+import { balancoPronto } from "../core/balanco.js?v=20261206-135331";
 
 // decl: { titulo, destinatario, texto, quemAssina }. Devolve o jsPDF (uma declaração por documento ou várias, uma por página).
 export async function gerarPdfDeclaracoes(lista, { data = new Date(), nomeArquivo = "declaracoes" } = {}) {

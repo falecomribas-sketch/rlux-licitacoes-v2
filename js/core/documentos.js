@@ -1,7 +1,7 @@
 // Documentos de habilitação: modelos padrão, cálculo de validade e situação (válido / vencendo / vencido / sem anexo).
 // Coleção "documentos": { id, nome, categoria, modelo, emissor, site, numero, emissao, validade, semValidade, avisoDias, ordem, obs,
 //   anexo: { url, nome, tipo, tamanho, path, versao, em, por }, versoes: [anexos anteriores + {validadeAntiga}], criadoEm, _atualizadoEm }
-import { hojeIso } from "./utils.js?v=20261206-134823";
+import { hojeIso } from "./utils.js?v=20261206-135331";
 
 export const CATEGORIAS = [
   ["juridica", "Jurídica"], ["fiscal", "Fiscal / trabalhista"], ["tecnica", "Técnica"], ["economica", "Econ.-financeira"], ["pessoas", "Pessoas / sócios"], ["outros", "Outros"],
@@ -25,6 +25,7 @@ export const MODELOS = [
   { id: "simples", nome: "Comprovante de opção pelo Simples Nacional / Declaração de ME-EPP", categoria: "juridica", emissor: "Receita Federal", site: "https://www8.receita.fazenda.gov.br/SimplesNacional/aplicacoes.aspx?id=21", validadeDias: null, avisoDias: 0 },
   { id: "atestado", nome: "Atestado de capacidade técnica", categoria: "tecnica", emissor: "Órgão / cliente atestante", site: "", validadeDias: null, avisoDias: 0, obs: "Cadastre um por atestante (ex.: Atestado — Prefeitura de X)." },
   { id: "cnj_improbidade", nome: "Certidão Negativa de Improbidade Administrativa e Inelegibilidade (CNJ)", categoria: "juridica", emissor: "Conselho Nacional de Justiça", site: "https://www.cnj.jus.br/improbidade_adm/consultar_requerido.php", validadeDias: 90, avisoDias: 15, obs: "Sem validade impressa; editais costumam aceitar até 90 dias da emissão. Faz parte da consulta consolidada (TCU)." },
+  { id: "cgu_correcional", nome: "Certidão Negativa Correcional — CGU (CEIS, CNEP, CEPIM, ePAD)", categoria: "juridica", emissor: "Controladoria-Geral da União", site: "https://certidoes.cgu.gov.br/", validadeDias: 30, avisoDias: 7, obs: "Validade de 30 dias impressa na certidão." },
   { id: "consulta_consolidada", nome: "Consulta Consolidada de Pessoa Jurídica (TCU: CEIS, CNEP, CNJ, inidôneos)", categoria: "juridica", emissor: "Tribunal de Contas da União", site: "https://certidoes-apf.apps.tcu.gov.br/", validadeDias: 30, avisoDias: 7, obs: "Relatório com as 4 bases; sem validade impressa — emitir perto da sessão (pregoeiro consulta no dia)." },
   { id: "procuracao", nome: "Procuração / documento do representante", categoria: "pessoas", emissor: "Cartório", site: "", validadeDias: 365, avisoDias: 30 },
   { id: "doc_socio", nome: "RG e CPF do sócio-administrador", categoria: "pessoas", emissor: "", site: "", validadeDias: null, avisoDias: 0 },
