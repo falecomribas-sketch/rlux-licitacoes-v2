@@ -139,7 +139,7 @@ const TOOL_HAB = {
       prazoEmissaoDias: { type: "integer", description: "Prazo máximo de emissão em dias, só quando o edital fixa" },
       condicao: { type: "string", description: "Quantitativo mínimo, índices, percentuais, valores ou regra especial; vazio se não houver" },
       natureza: { type: "string", enum: ["documento", "providencia"] },
-      modelo: { type: "string", enum: ["cnd_federal", "crf_fgts", "cndt", "cnd_estadual", "cnd_municipal", "sicaf", "falencia", "balanco", "contrato_social", "cnpj", "inscricao_estadual", "alvara", "simples", "atestado", "procuracao", "doc_socio", "certificado_produto", "catalogo", "outro"] },
+      modelo: { type: "string", enum: ["cnd_federal", "crf_fgts", "cndt", "cnd_estadual", "cnd_municipal", "sicaf", "falencia", "balanco", "contrato_social", "cnpj", "inscricao_estadual", "alvara", "simples", "atestado", "procuracao", "doc_socio", "cnj_improbidade", "consulta_consolidada", "certificado_produto", "catalogo", "outro"] },
       quando: { type: "string", description: "Momento: com a proposta, na habilitação, após a vitória, na contratação" } } } },
     observacoes: { type: "string" } } },
 };
