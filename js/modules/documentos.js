@@ -1,15 +1,15 @@
 // Documentos de habilitação: cadastro, anexos com versões, alertas de vencimento, download individual e kit (ZIP / PDF único).
-import { store, newId } from "../core/store.js?v=20261207-172550";
-import { formModal, lerForm, campo, inputTxt, inputData, inputNum, textarea, select, linha, exportarExcelFormatado } from "../core/forms.js?v=20261207-172550";
-import { toast, confirmar, closeModal, openModal, icon, tag, vazio } from "../core/ui.js?v=20261207-172550";
-import { esc, h, raw, fmtD, hojeIso, contem } from "../core/utils.js?v=20261207-172550";
-import { podeEditar, isAdmin } from "../core/auth.js?v=20261207-172550";
-import { app, storage } from "../core/firebase.js?v=20261207-172550";
+import { store, newId } from "../core/store.js?v=20261207-173606";
+import { formModal, lerForm, campo, inputTxt, inputData, inputNum, textarea, select, linha, exportarExcelFormatado } from "../core/forms.js?v=20261207-173606";
+import { toast, confirmar, closeModal, openModal, icon, tag, vazio } from "../core/ui.js?v=20261207-173606";
+import { esc, h, raw, fmtD, hojeIso, contem } from "../core/utils.js?v=20261207-173606";
+import { podeEditar, isAdmin } from "../core/auth.js?v=20261207-173606";
+import { app, storage } from "../core/firebase.js?v=20261207-173606";
 import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 const functions = getFunctions(app, "southamerica-east1");
-import { CATEGORIAS, catNome, MODELOS, modeloPorId, calcularValidade, situacao, resumoDocs } from "../core/documentos.js?v=20261207-172550";
-import { LIMITE_ANEXO } from "../core/files.js?v=20261207-172550";
+import { CATEGORIAS, catNome, MODELOS, modeloPorId, calcularValidade, situacao, resumoDocs } from "../core/documentos.js?v=20261207-173606";
+import { LIMITE_ANEXO } from "../core/files.js?v=20261207-173606";
 
 let unsub = null;
 const filtro = { sit: "todos", cat: "", q: "" };

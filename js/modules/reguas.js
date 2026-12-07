@@ -1,15 +1,15 @@
 // Régua de Envio — visão auditável da régua de relacionamento: cada ATA/adesão com saldo,
 // quantos e-mails já foram, o último e o próximo. Toda a lógica está em core/regua.js.
-import { store } from "../core/store.js?v=20261207-172550";
-import { ultimaEntrada, diasDesdeUltima } from "../core/historico.js?v=20261207-172550";
-import { dataTable, acoes, onAction } from "../core/table.js?v=20261207-172550";
-import { exportarExcel } from "../core/forms.js?v=20261207-172550";
-import { toast, icon, tag, openModal, closeModal } from "../core/ui.js?v=20261207-172550";
-import { esc, fmt, fmtD, hojeIso, toTitleCase } from "../core/utils.js?v=20261207-172550";
-import { podeEditar } from "../core/auth.js?v=20261207-172550";
-import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261207-172550";
-import { reqInfo } from "./reequilibrio.js?v=20261207-172550";
-import { iniciarRegua, onRegua, linhasRegua, situacaoRegua, montarEmail, enviarPelaRegua, copiarPelaRegua, TIPO_ROTULO, INTERVALO } from "../core/regua.js?v=20261207-172550";
+import { store } from "../core/store.js?v=20261207-173606";
+import { ultimaEntrada, diasDesdeUltima } from "../core/historico.js?v=20261207-173606";
+import { dataTable, acoes, onAction } from "../core/table.js?v=20261207-173606";
+import { exportarExcel } from "../core/forms.js?v=20261207-173606";
+import { toast, icon, tag, openModal, closeModal } from "../core/ui.js?v=20261207-173606";
+import { esc, fmt, fmtD, hojeIso, toTitleCase } from "../core/utils.js?v=20261207-173606";
+import { podeEditar } from "../core/auth.js?v=20261207-173606";
+import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261207-173606";
+import { reqInfo } from "./reequilibrio.js?v=20261207-173606";
+import { iniciarRegua, onRegua, linhasRegua, situacaoRegua, montarEmail, enviarPelaRegua, copiarPelaRegua, TIPO_ROTULO, INTERVALO } from "../core/regua.js?v=20261207-173606";
 
 let unsub = null, unsubR = null, filtro = "todas";
 const FILTROS = [["todas", "Todas"], ["atrasadas", "Atrasadas"], ["hoje", "Para hoje"], ["semana", "Próximos 7 dias"], ["encerradas", "Encerradas"]];

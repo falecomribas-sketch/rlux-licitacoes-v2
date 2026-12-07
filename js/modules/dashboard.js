@@ -1,18 +1,18 @@
 // Dashboard — organizado por pergunta: (1) o que preciso fazer hoje, (2) como estamos no período (com comparação),
 // (3) onde ganhamos e perdemos, (4) financeiro e tendência, (5) análises complementares (recolhidas).
-import { store } from "../core/store.js?v=20261207-172550";
-import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261207-172550";
-import { icon, vazio, tag } from "../core/ui.js?v=20261207-172550";
-import { registro, base, COR_STATUS } from "../core/charts.js?v=20261207-172550";
-import { navigate } from "../core/router.js?v=20261207-172550";
-import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261207-172550";
-import { verEmail } from "./reguas.js?v=20261207-172550";
-import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261207-172550";
-import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261207-172550";
-import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261207-172550";
-import { cobAtraso } from "./cobrancas.js?v=20261207-172550";
-import { margemAtual } from "./propostas.js?v=20261207-172550";
-import { resumoDocs } from "../core/documentos.js?v=20261207-172550";
+import { store } from "../core/store.js?v=20261207-173606";
+import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261207-173606";
+import { icon, vazio, tag } from "../core/ui.js?v=20261207-173606";
+import { registro, base, COR_STATUS } from "../core/charts.js?v=20261207-173606";
+import { navigate } from "../core/router.js?v=20261207-173606";
+import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261207-173606";
+import { verEmail } from "./reguas.js?v=20261207-173606";
+import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261207-173606";
+import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261207-173606";
+import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261207-173606";
+import { cobAtraso } from "./cobrancas.js?v=20261207-173606";
+import { margemAtual } from "./propostas.js?v=20261207-173606";
+import { resumoDocs } from "../core/documentos.js?v=20261207-173606";
 
 const reg = registro();
 let unsub = null, unsubRegua = null;
@@ -157,11 +157,11 @@ function update() {
   const docTxt = rdocs.aRenovar.slice(0, 2).map((x) => `${x.d.nome.split(" (")[0].slice(0, 22)}: ${x.s.cod === "sem_anexo" ? "sem anexo" : x.s.cod === "vencido" ? "vencido" : `em ${x.s.dias} d`}`).join(" · ");
   // prazos de recurso (análises com recurso em preparo/intenção e prazo nos próximos 3 dias)
   const lim3 = new Date(hoje); lim3.setDate(lim3.getDate() + 3); const lim3Iso = lim3.toISOString().slice(0, 10);
-  const recs = store.get("analises").filter((a) => a.recurso && ["preparo", "intencao"].includes(a.recurso.status || "preparo") && [a.recurso.prazoIntencao, a.recurso.prazoRazoes].some((p) => p && p.slice(0, 10) <= lim3Iso)).map((a) => ({ a, prazo: [a.recurso.prazoIntencao, a.recurso.prazoRazoes].filter((p) => p && p.slice(0, 10) <= lim3Iso).sort()[0] })).sort((x, y) => x.prazo.localeCompare(y.prazo));
-  const recTxt = recs.length ? `${recs[0].a.resumo?.numero ? numeroCurtoDash(recs[0].a.resumo.numero) + " · " : ""}${recs[0].prazo.slice(0, 10) < hojeIso() ? "prazo vencido" : "até " + fmtD(recs[0].prazo.slice(0, 10)) + (recs[0].prazo.length > 10 ? " " + recs[0].prazo.slice(11, 16) : "")}` : "";
+  const recursos = store.get("analises").filter((a) => a.recurso && ["preparo", "intencao"].includes(a.recurso.status || "preparo") && [a.recurso.prazoIntencao, a.recurso.prazoRazoes].some((p) => p && p.slice(0, 10) <= lim3Iso)).map((a) => ({ a, prazo: [a.recurso.prazoIntencao, a.recurso.prazoRazoes].filter((p) => p && p.slice(0, 10) <= lim3Iso).sort()[0] })).sort((x, y) => x.prazo.localeCompare(y.prazo));
+  const recTxt = recursos.length ? `${recursos[0].a.resumo?.numero ? numeroCurtoDash(recursos[0].a.resumo.numero) + " · " : ""}${recursos[0].prazo.slice(0, 10) < hojeIso() ? "prazo vencido" : "até " + fmtD(recursos[0].prazo.slice(0, 10)) + (recursos[0].prazo.length > 10 ? " " + recursos[0].prazo.slice(11, 16) : "")}` : "";
   $("#dash-hoje").innerHTML =
     tile(rdocs.aRenovar.length, "Documentos a renovar", docTxt, "documentos", rdocs.vencidos.length || rdocs.semAnexo.length ? "bad" : "warn") +
-    tile(recs.length, "Prazos de recurso", recTxt, "edital", "bad") +
+    tile(recursos.length, "Prazos de recurso", recTxt, "edital", "bad") +
     tile(pend.length, "Régua: contatos", "clientes a contatar", "reguas", "warn") +
     tile(cobVenc.length, "Cobranças vencidas", `${fmt(cobVal)} em atraso`, "cobrancas", "bad") +
     tile(reqs.length, "Reequilíbrio s/ retorno", reqs.length ? `mais antigo há ${diasAguardando(reqs[0])} dias` : "", "reequilibrio", "warn") +
