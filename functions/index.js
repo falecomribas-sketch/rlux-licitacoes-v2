@@ -259,24 +259,36 @@ exports.extrairHabilitacao = onCall({ secrets: [ANTHROPIC_API_KEY], memory: "1Gi
     const { arquivos, prompt, certame } = req.data || {}; const modelo = escolherModelo(req.data?.modelo);
     if (!Array.isArray(arquivos) || !arquivos.length) throw new HttpsError("invalid-argument", "A análise não tem os PDFs guardados; analise o edital novamente.");
     if (arquivos.length > 4) throw new HttpsError("invalid-argument", "No máximo 4 PDFs.");
-    const bucket = admin.storage().bucket(); const content = []; let paginasTotal = 0, paginasEnviadas = 0;
+    const bucket = admin.storage().bucket(); const lidos = [];
     for (let i = 0; i < arquivos.length; i++) {
       const a = arquivos[i]; if (typeof a.path !== "string" || !a.path.startsWith("anexos/editais/")) throw new HttpsError("invalid-argument", "Caminho de arquivo inválido.");
       let buf; try { [buf] = await bucket.file(a.path).download(); } catch (e) { throw new HttpsError("not-found", `Não encontrei ${a.nome || a.path} no Storage.`); }
       let lido = { paginas: [], semTexto: [], imagens: [] }, falhou = false; try { lido = await lerPdf(buf, { comImagens: false }); } catch (e) { falhou = true; }
-      const nome = a.nome || a.path.split("/").pop();
-      if (falhou || (lido.paginas.length && lido.semTexto.length > lido.paginas.length * 0.5)) { content.push({ type: "text", text: `Documento ${i + 1}: ${nome} (lido por imagem)` }); content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: buf.toString("base64") } }); paginasTotal += lido.paginas.length || 1; paginasEnviadas += lido.paginas.length || 1; continue; }
-      const sel = paginasHabilitacao(lido.paginas); paginasTotal += lido.paginas.length; paginasEnviadas += sel.length;
-      content.push({ type: "text", text: sel.map((k) => `--- Documento ${i + 1}: ${nome} — página ${k + 1} ---\n${lido.paginas[k] || "[página sem texto]"}`).join("\n\n") });
+      lidos.push({ i, nome: a.nome || a.path.split("/").pop(), buf, lido, imagem: falhou || (lido.paginas.length && lido.semTexto.length > lido.paginas.length * 0.5) });
     }
-    content.push({ type: "text", text: `Os trechos acima são as páginas que tratam de habilitação/qualificação (${paginasEnviadas} de ${paginasTotal} páginas; o número da página está no marcador). Liste todas as exigências de habilitação e providências, com referência e condições, chamando a ferramenta.` });
+    // monta o conteúdo: só páginas de habilitação (padrão) ou todas (2ª tentativa, quando a 1ª não acha nada)
+    const montar = (todas) => { const content = []; let paginasTotal = 0, paginasEnviadas = 0;
+      for (const { i, nome, buf, lido, imagem } of lidos) {
+        if (imagem) { content.push({ type: "text", text: `Documento ${i + 1}: ${nome} (lido por imagem)` }); content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: buf.toString("base64") } }); paginasTotal += lido.paginas.length || 1; paginasEnviadas += lido.paginas.length || 1; continue; }
+        const sel = todas ? lido.paginas.map((_, k) => k) : paginasHabilitacao(lido.paginas); paginasTotal += lido.paginas.length; paginasEnviadas += sel.length;
+        content.push({ type: "text", text: sel.map((k) => `--- Documento ${i + 1}: ${nome} — página ${k + 1} ---\n${lido.paginas[k] || "[página sem texto]"}`).join("\n\n") });
+      }
+      content.push({ type: "text", text: `${todas ? "Acima está o edital completo" : "Os trechos acima são as páginas que tratam de habilitação/qualificação"} (${paginasEnviadas} de ${paginasTotal} páginas; o número da página está no marcador). Liste TODAS as exigências de habilitação (jurídica, fiscal/trabalhista, técnica, econômico-financeira) e as providências, com referência e condições, chamando a ferramenta registrar_habilitacao. Se realmente não houver seção de habilitação nos trechos, devolva exigencias vazio e explique em observacoes onde ela deve estar.` });
+      return { content, paginasTotal, paginasEnviadas }; };
     const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value(), maxRetries: 1, timeout: 420000 }); const t0 = Date.now();
-    console.log("extrairHabilitacao: paginas", paginasEnviadas, "de", paginasTotal);
-    let resp;
-    try { resp = await client.messages.stream({ model: modelo, max_tokens: 12000, system: systemPromptHabilitacao(prompt, certame), tools: [TOOL_HAB], tool_choice: { type: "auto" }, messages: [{ role: "user", content }] }).finalMessage(); }
-    catch (e) { console.error("Anthropic:", e); throw new HttpsError("internal", `Falha na IA: ${e.status || ""} ${e.message || e}`); }
-    const bloco = (resp.content || []).find((c) => c.type === "tool_use"); let r = bloco?.input;
-    if (!r) { const txt = (resp.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n"); const m = txt.match(/\{[\s\S]*\}/); try { r = m ? JSON.parse(m[0]) : null; } catch { r = null; } if (!r) throw new HttpsError("internal", "A IA não devolveu o checklist em formato utilizável."); }
+    const chamar = async (todas) => { const { content, paginasTotal, paginasEnviadas } = montar(todas);
+      console.log("extrairHabilitacao: paginas", paginasEnviadas, "de", paginasTotal, todas ? "(todas)" : "(filtro)");
+      let resp;
+      try { resp = await client.messages.stream({ model: modelo, max_tokens: 12000, system: systemPromptHabilitacao(prompt, certame), tools: [TOOL_HAB], tool_choice: { type: "tool", name: "registrar_habilitacao" }, messages: [{ role: "user", content }] }).finalMessage(); }
+      catch (e) { console.error("Anthropic:", e); throw new HttpsError("internal", `Falha na IA: ${e.status || ""} ${e.message || e}`); }
+      const bloco = (resp.content || []).find((c) => c.type === "tool_use"); let r = bloco?.input;
+      if (!r) { const txt = (resp.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n"); const m = txt.match(/\{[\s\S]*\}/); try { r = m ? JSON.parse(m[0]) : null; } catch { r = null; } }
+      console.log("extrairHabilitacao: stop", resp.stop_reason, "exigencias", (r?.exigencias || []).length, "out", resp.usage?.output_tokens, "obs", String(r?.observacoes || "").slice(0, 200));
+      return { r, resp, paginasTotal, paginasEnviadas }; };
+    let { r, resp, paginasTotal, paginasEnviadas } = await chamar(false);
+    // nada encontrado com o filtro de páginas e o edital não foi todo enviado → tenta com o edital inteiro (limite de 200 páginas)
+    if ((!r || !(r.exigencias || []).length) && paginasEnviadas < paginasTotal && paginasTotal <= 200) { const seg = await chamar(true); if (seg.r && (seg.r.exigencias || []).length) ({ r, resp, paginasTotal, paginasEnviadas } = seg); else if (!r) r = seg.r; }
+    if (!r) throw new HttpsError("internal", "A IA não devolveu o checklist em formato utilizável.");
     const uso = resp.usage || {};
     return { exigencias: (r.exigencias || []).map((x) => ({ tipo: x.tipo || "providencia", nome: String(x.nome || "Exigência"), descricao: String(x.descricao || ""), referencia: x.referencia || "", prazoEmissaoDias: Number.isFinite(+x.prazoEmissaoDias) && +x.prazoEmissaoDias > 0 ? +x.prazoEmissaoDias : null, condicao: x.condicao || "", natureza: x.natureza === "providencia" ? "providencia" : "documento", modelo: x.modelo || "outro", quando: x.quando || "" })), observacoes: r.observacoes || "",
       meta: { modelo, paginasEnviadas, paginasTotal, ms: Date.now() - t0, inputTokens: uso.input_tokens, outputTokens: uso.output_tokens, stopReason: resp.stop_reason } };

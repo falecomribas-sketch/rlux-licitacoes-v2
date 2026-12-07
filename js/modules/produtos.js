@@ -1,16 +1,16 @@
 // Produtos. Campos: id, nome, codigo, marca, custo, catId, prodFichaData (imagem base64 comprimida)
 // Etapa B (opcionais): familia, descricaoTecnica, tecnico{...}, custoData, custoOrigem, unidade
-import { store, newId } from "../core/store.js?v=20261206-140630";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261206-140630";
-import { formModal, lerForm, campo, inputTxt, inputNum, inputData, textarea, select, linha, exportarExcel, lerExcel } from "../core/forms.js?v=20261206-140630";
-import { iniciarPreco, piso, custoVencido, diasCusto, FAMILIAS_TEC, deduzirFamilia, frequenciaVendas, getCfg } from "../core/preco.js?v=20261206-140630";
-import { hojeIso, dataLocal, fmtDc } from "../core/utils.js?v=20261206-140630";
-import { toast, confirmar, closeModal, icon, tag, openModal } from "../core/ui.js?v=20261206-140630";
-import { esc, h, raw, fmt, fmtD, fmtNum } from "../core/utils.js?v=20261206-140630";
-import { podeEditar } from "../core/auth.js?v=20261206-140630";
-import { getCat, getLicit, getOrgao, ataDaProposta, STATUS_CLASS } from "../core/domain.js?v=20261206-140630";
-import { popover, fecharPopover } from "../core/popover.js?v=20261206-140630";
-import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL, VERDE, ROXO } from "../core/pdf.js?v=20261206-140630";
+import { store, newId } from "../core/store.js?v=20261207-164848";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261207-164848";
+import { formModal, lerForm, campo, inputTxt, inputNum, inputData, textarea, select, linha, exportarExcel, lerExcel } from "../core/forms.js?v=20261207-164848";
+import { iniciarPreco, piso, custoVencido, diasCusto, FAMILIAS_TEC, deduzirFamilia, frequenciaVendas, getCfg } from "../core/preco.js?v=20261207-164848";
+import { hojeIso, dataLocal, fmtDc } from "../core/utils.js?v=20261207-164848";
+import { toast, confirmar, closeModal, icon, tag, openModal } from "../core/ui.js?v=20261207-164848";
+import { esc, h, raw, fmt, fmtD, fmtNum } from "../core/utils.js?v=20261207-164848";
+import { podeEditar } from "../core/auth.js?v=20261207-164848";
+import { getCat, getLicit, getOrgao, ataDaProposta, STATUS_CLASS } from "../core/domain.js?v=20261207-164848";
+import { popover, fecharPopover } from "../core/popover.js?v=20261207-164848";
+import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL, VERDE, ROXO } from "../core/pdf.js?v=20261207-164848";
 
 let unsub = null;
 let catFiltro = "", sitFiltro = "";
