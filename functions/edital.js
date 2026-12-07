@@ -145,3 +145,27 @@ const TOOL_HAB = {
 };
 module.exports.systemPromptHabilitacao = systemPromptHabilitacao;
 module.exports.TOOL_HAB = TOOL_HAB;
+
+// ---------- Auditoria do concorrente / recurso ----------
+const CAUDA_REC = "\n\nResponda SOMENTE chamando a ferramenta registrar_auditoria.";
+function systemPromptRecurso(custom, ctx) {
+  const lista = (o) => Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => `- ${k}: ${v}`).join("\n") || "- (não informado)";
+  const itens = (ctx.itens || []).map((it) => `- Item ${it.item}${it.lote ? ` (lote ${it.lote})` : ""}: ${it.descricao}${it.qtd ? ` — qtd ${it.qtd} ${it.unidade || ""}` : ""}${it.referencia ? ` [${it.referencia}]` : ""}`).join("\n") || "- (não informados)";
+  const hab = (ctx.habilitacao || []).map((x) => `- [${x.tipo}] ${x.nome}${x.condicao ? ` — ${x.condicao}` : ""}${x.prazoEmissaoDias ? ` — emitido há no máx. ${x.prazoEmissaoDias} dias` : ""} (${x.referencia || "s/ ref."})`).join("\n") || "- (checklist não extraído — use os trechos do edital)";
+  return textoPrompt(custom, PROMPTS_PADRAO.recurso).replaceAll("{{papel}}", ctx.papel === "recorrida" ? "a RLUX é a RECORRIDA: defenda a classificação/habilitação da RLUX e rebata as alegações do concorrente" : "a RLUX é a RECORRENTE: busca a desclassificação/inabilitação do concorrente").replaceAll("{{certame}}", lista(ctx.certame)).replaceAll("{{concorrente}}", lista(ctx.concorrente)).replaceAll("{{itens}}", itens).replaceAll("{{habilitacao}}", hab) + CAUDA_REC;
+}
+const TOOL_REC = {
+  name: "registrar_auditoria", description: "Registra a auditoria dos documentos do concorrente e as peças recursais.",
+  input_schema: { type: "object", required: ["pontos", "resumo", "intencao", "razoes"], properties: {
+    pontos: { type: "array", items: { type: "object", required: ["area", "exigencia", "resultado", "solidez"], properties: {
+      area: { type: "string", enum: ["proposta", "especificacao", "habilitacao", "declaracoes", "providencia"] },
+      exigencia: { type: "string" }, referenciaEdital: { type: "string" }, evidencia: { type: "string", description: "documento do concorrente e página, e o que consta" },
+      resultado: { type: "string", enum: ["atendeu", "nao_atendeu", "duvida"] }, solidez: { type: "string", enum: ["insanavel", "formal", "duvida", "ok"] },
+      fundamento: { type: "string", description: "dispositivo legal / cláusula aplicável" }, item: { type: "string", description: "item/lote a que se refere, se houver" } } } },
+    resumo: { type: "string", description: "3 a 6 linhas: há base para recurso? quais falhas pesam?" },
+    recomendacao: { type: "string", enum: ["recorrer", "pedir_diligencia", "nao_recorrer"] },
+    intencao: { type: "string" }, razoes: { type: "string" },
+    documentosFaltantes: { type: "array", items: { type: "string" }, description: "documentos do concorrente que não foram enviados e fariam diferença" } } },
+};
+module.exports.systemPromptRecurso = systemPromptRecurso;
+module.exports.TOOL_REC = TOOL_REC;

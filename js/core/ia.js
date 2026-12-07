@@ -1,9 +1,9 @@
 // Ponte com as funções de servidor (IA). O navegador nunca vê a chave da API:
 // envia os PDFs para o Storage e pede ao servidor que analise.
-import { app, storage } from "./firebase.js?v=20261207-164848";
+import { app, storage } from "./firebase.js?v=20261207-172550";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
-import { ref, uploadBytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
-import { newId } from "./store.js?v=20261207-164848";
+import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+import { newId } from "./store.js?v=20261207-172550";
 
 const functions = getFunctions(app, "southamerica-east1");
 export const LIMITE_PDF = 30 * 1024 * 1024;
@@ -51,4 +51,17 @@ export async function extrairHabilitacao(arquivos, { prompt, modelo, certame } =
   const fn = httpsCallable(functions, "extrairHabilitacao", { timeout: 540000 });
   try { const r = await fn({ arquivos, certame, prompt: prompt || undefined, modelo }); return r.data; }
   catch (e) { const msg = (e?.message || String(e)).replace(/^FirebaseError:\s*/, ""); if (/not-found|NOT_FOUND|404/i.test(msg) && !/Storage/.test(msg)) throw new Error("A função de habilitação ainda não foi publicada no servidor."); if (/deadline|timeout/i.test(msg)) throw new Error("A IA demorou demais lendo o edital. Tente de novo."); throw new Error(msg); }
+}
+
+// Auditoria do concorrente (recurso): sobe os PDFs do concorrente e chama a função
+export async function enviarDocsConcorrente(analiseId, files) {
+  const out = [];
+  for (let i = 0; i < files.length; i++) { const f = files[i]; const path = `anexos/concorrentes/${analiseId}/${Date.now()}-${i + 1}-${f.name.replace(/[^\w.\-]+/g, "_")}`;
+    const r = ref(storage, path); await uploadBytes(r, f, { contentType: f.type || "application/pdf", customMetadata: { nome: f.name } }); out.push({ path, nome: f.name, tamanho: f.size, url: await getDownloadURL(r) }); }
+  return out;
+}
+export async function auditarConcorrente({ arquivosEdital, arquivosConcorrente, contexto, prompt, modelo }) {
+  const fn = httpsCallable(functions, "auditarConcorrente", { timeout: 540000 });
+  try { const r = await fn({ arquivosEdital, arquivosConcorrente, contexto, prompt: prompt || undefined, modelo }); return r.data; }
+  catch (e) { const msg = (e?.message || String(e)).replace(/^FirebaseError:\s*/, ""); if (/not-found|NOT_FOUND|404/i.test(msg) && !/Storage/.test(msg)) throw new Error("A função de auditoria ainda não foi publicada no servidor."); if (/deadline|timeout/i.test(msg)) throw new Error("A IA demorou demais lendo os documentos. Tente com menos arquivos."); throw new Error(msg); }
 }

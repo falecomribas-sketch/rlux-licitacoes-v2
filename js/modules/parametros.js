@@ -1,12 +1,12 @@
 // Parâmetros: precificação (piso) e regras da IA (padrões por família e equivalências de termo).
 // Firestore: config/precificacao e config/regrasIA. Só Admin edita; todos podem ver.
-import { store } from "../core/store.js?v=20261207-164848";
-import { toast, icon, closeModal, confirmar } from "../core/ui.js?v=20261207-164848";
-import { formModal, lerForm, campo, inputTxt, textarea, select, linha } from "../core/forms.js?v=20261207-164848";
-import { esc, fmt, fmtNum, dataLocal, hojeIso } from "../core/utils.js?v=20261207-164848";
-import { isAdmin } from "../core/auth.js?v=20261207-164848";
-import { iniciarPreco, getCfg, onCfg, salvarCfg, piso, pedidoMinimoSemAjuste, FAMILIAS_TEC } from "../core/preco.js?v=20261207-164848";
-import { iniciarBalanco, getBalanco, salvarBalanco, indices, fmtIdx, BALANCO_PADRAO } from "../core/balanco.js?v=20261207-164848";
+import { store } from "../core/store.js?v=20261207-172550";
+import { toast, icon, closeModal, confirmar } from "../core/ui.js?v=20261207-172550";
+import { formModal, lerForm, campo, inputTxt, textarea, select, linha } from "../core/forms.js?v=20261207-172550";
+import { esc, fmt, fmtNum, dataLocal, hojeIso } from "../core/utils.js?v=20261207-172550";
+import { isAdmin } from "../core/auth.js?v=20261207-172550";
+import { iniciarPreco, getCfg, onCfg, salvarCfg, piso, pedidoMinimoSemAjuste, FAMILIAS_TEC } from "../core/preco.js?v=20261207-172550";
+import { iniciarBalanco, getBalanco, salvarBalanco, indices, fmtIdx, BALANCO_PADRAO } from "../core/balanco.js?v=20261207-172550";
 
 // Regras portadas do prompt "GPT 2" — ponto de partida editável
 export const REGRAS_PADRAO = {
@@ -65,7 +65,7 @@ export function usosIA() {
 
 // Prompts da IA (config/promptsIA). Vazio = usa o padrão do servidor (functions/prompts-padrao.json).
 let prompts = {}, unsubP = null, padraoPrompts = null;
-export const getPrompts = () => ({ analise: prompts.analise || "", casar: prompts.casar || "", declaracoes: prompts.declaracoes || "", habilitacao: prompts.habilitacao || "" });
+export const getPrompts = () => ({ analise: prompts.analise || "", casar: prompts.casar || "", declaracoes: prompts.declaracoes || "", habilitacao: prompts.habilitacao || "", recurso: prompts.recurso || "" });
 export function iniciarPrompts() { if (unsubP) return; unsubP = store.watchObj("config", "promptsIA", (d) => { prompts = d || {}; ouvintesR.forEach((f) => f()); }); }
 async function carregarPadrao() { if (padraoPrompts) return padraoPrompts; try { padraoPrompts = await (await fetch("functions/prompts-padrao.json", { cache: "no-cache" })).json(); } catch { padraoPrompts = { analise: "", casar: "" }; } return padraoPrompts; }
 export function iniciarRegras() { if (unsubR) return; unsubR = store.watchObj("config", "regrasIA", (d) => {
@@ -161,7 +161,7 @@ export default {
         </div>
         <div class="section-title">Prompts da IA (texto que a IA recebe; a parte técnica do formato de resposta é fixa)</div>
         <div class="grid grid-2" id="prompts">
-          ${[["analise", "Analisador de edital (Etapa 1: resumo, documentação e itens — antigo Leitor + GPT 1)", "Marcadores que o sistema preenche: {{familias}} (famílias e palavras-chave) e {{naoLocalizado}} (frase padrão para dado não encontrado)."], ["casar", "Correspondência item → produto (Etapa 3 — antigo GPT 2)", "Marcadores: {{padroes}} (regras por família acima) e {{equivalencias}} (tabela de equivalências acima)."], ["declaracoes", "Declarações exigidas no edital", "Marcador: {{empresa}} (dados da RLUX: razão social, CNPJ, IE, endereço, representante, RG, CPF, cargo, enquadramento)."], ["habilitacao", "Checklist de habilitação (exigências × documentos cadastrados)", "Marcador: {{certame}} (dados do certame). Os identificadores de modelo (cnd_federal, cndt, falencia…) são os mesmos dos Documentos de habilitação."]].map(([k, t, dica]) => `
+          ${[["analise", "Analisador de edital (Etapa 1: resumo, documentação e itens — antigo Leitor + GPT 1)", "Marcadores que o sistema preenche: {{familias}} (famílias e palavras-chave) e {{naoLocalizado}} (frase padrão para dado não encontrado)."], ["casar", "Correspondência item → produto (Etapa 3 — antigo GPT 2)", "Marcadores: {{padroes}} (regras por família acima) e {{equivalencias}} (tabela de equivalências acima)."], ["declaracoes", "Declarações exigidas no edital", "Marcador: {{empresa}} (dados da RLUX: razão social, CNPJ, IE, endereço, representante, RG, CPF, cargo, enquadramento)."], ["habilitacao", "Checklist de habilitação (exigências × documentos cadastrados)", "Marcador: {{certame}} (dados do certame). Os identificadores de modelo (cnd_federal, cndt, falencia…) são os mesmos dos Documentos de habilitação."], ["recurso", "Auditoria do concorrente e peças de recurso", "Marcadores: {{papel}}, {{certame}}, {{concorrente}}, {{itens}} (especificações), {{habilitacao}} (checklist)."]].map(([k, t, dica]) => `
           <div class="card"><div class="card-head"><h2 style="font-size:14px">${t}</h2><span class="tag ${getPrompts()[k] ? "tag-amber" : "tag-gray"}" id="pst-${k}">${getPrompts()[k] ? "editado" : "padrão"}</span></div><div class="card-body">
             <textarea id="pr-${k}" rows="14" style="width:100%;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical" ${ro} placeholder="Carregando o texto padrão…"></textarea>
             <p class="muted" style="font-size:12px;margin:6px 0 0">${dica}</p>
@@ -170,7 +170,7 @@ export default {
         </div>`;
       painelCusto(el);
       el.querySelector("#f-precos").addEventListener("submit", async (e) => { e.preventDefault(); if (!isAdmin()) return; const f = e.target; const modelos = {}; Object.keys(PRECOS_PADRAO.modelos).forEach((k) => { modelos[k] = { entrada: +f.elements[`in_${k}`].value || 0, saida: +f.elements[`out_${k}`].value || 0 }; }); await store.setObj("config", "precosIA", { cambio: +f.elements.cambio.value || PRECOS_PADRAO.cambio, modelos, _atualizado: new Date().toISOString() }); toast("Preços salvos."); });
-      carregarPadrao().then((pd) => ["analise", "casar", "declaracoes", "habilitacao"].forEach((k) => { const ta = el.querySelector(`#pr-${k}`); if (ta && !ta.value) ta.value = getPrompts()[k] || pd[k] || ""; }));
+      carregarPadrao().then((pd) => ["analise", "casar", "declaracoes", "habilitacao", "recurso"].forEach((k) => { const ta = el.querySelector(`#pr-${k}`); if (ta && !ta.value) ta.value = getPrompts()[k] || pd[k] || ""; }));
       const simul = () => { const v = lerPreco(el); const ex = [16.44, 22.45, 142.68]; const encs = (v.encargosUF || []).filter((e) => e.uf && e.pct > 0); el.querySelector("#simul").innerHTML = `<div><div class="k">Fator</div>× ${(1 / Math.max(0.05, 1 - (v.simples + v.fretePct + v.lucroMin) / 100)).toFixed(3)}</div>` + ex.map((x) => `<div><div class="k">Custo ${fmt(x)}</div>piso ${fmt(piso(x, v))}${encs.map((e) => `<div class="muted" style="font-size:11.5px">${esc(e.uf)}: ${fmt(piso(x, v, e.uf))}</div>`).join("")}</div>`).join(""); };
       el.querySelector("#enc-add")?.addEventListener("click", () => { const tb = el.querySelector("#enc-tab tbody"); tb.insertAdjacentHTML("beforeend", encLinha({ uf: "", pct: 0, obs: "" }, tb.children.length, "")); tb.lastElementChild.querySelector("input").focus(); });
       el.querySelector("#enc-tab").addEventListener("click", (e) => { const b = e.target.closest("[data-enc-rm]"); if (!b) return; b.closest("tr").remove(); simul(); });
@@ -217,7 +217,7 @@ const lerPreco = (el) => { const f = el.querySelector("#f-preco"); const n = (k)
   return { simples: n("simples"), lucroMin: n("lucroMin"), fretePct: n("fretePct"), freteMin: n("freteMin"), descontoRef: n("descontoRef"), custoValidadeDias: Math.round(n("custoValidadeDias")) || 90, lucroMinReq: n("lucroMinReq"), altaCustoReq: n("altaCustoReq"), folgaDesempate: Math.max(0, Math.round(n("folgaDesempate"))), encargosUF }; };
 const encLinha = (e, i, ro) => `<tr><td><input class="input input-sm" data-enc="uf" value="${esc(e.uf || "")}" maxlength="2" placeholder="UF" style="width:56px;text-transform:uppercase" ${ro}></td><td><input class="input input-sm" type="number" step="0.01" data-enc="pct" value="${e.pct ?? ""}" style="width:90px" ${ro}></td><td><input class="input input-sm" data-enc="obs" value="${esc(e.obs || "")}" placeholder="ex.: ICMS na entrada" ${ro}></td>${ro ? "" : `<td><button type="button" class="icon-btn sm danger" data-enc-rm title="Remover">${icon("x")}</button></td>`}</tr>`;
 
-const ETAPAS = { analise: "Análise do edital", correspondencia: "Correspondência", declaracoes: "Declarações", habilitacao: "Habilitação" };
+const ETAPAS = { analise: "Análise do edital", correspondencia: "Correspondência", declaracoes: "Declarações", habilitacao: "Habilitação", recurso: "Recurso" };
 function painelCusto(el) {
   const box = el.querySelector("#custo-ia"); if (!box) return;
   const usos = usosIA(); const hoje = hojeIso(), mes = hoje.slice(0, 7);

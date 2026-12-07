@@ -7,7 +7,7 @@ const admin = require("firebase-admin");
 const Anthropic = require("@anthropic-ai/sdk");
 const { PDFParse } = require("pdf-parse");
 const { execFile } = require("child_process"); const fs = require("fs"); const os = require("os"); const path = require("path");
-const { FAMILIAS_PADRAO, NAO_LOCALIZADO, systemPrompt, TOOL, auditoria, systemPromptHabilitacao, TOOL_HAB } = require("./edital.js");
+const { FAMILIAS_PADRAO, NAO_LOCALIZADO, systemPrompt, TOOL, auditoria, systemPromptHabilitacao, TOOL_HAB, systemPromptRecurso, TOOL_REC } = require("./edital.js");
 
 admin.initializeApp({ storageBucket: "rlux-licitacoes.firebasestorage.app" });
 setGlobalOptions({ region: "southamerica-east1", maxInstances: 5 });
@@ -293,4 +293,49 @@ exports.extrairHabilitacao = onCall({ secrets: [ANTHROPIC_API_KEY], memory: "1Gi
     return { exigencias: (r.exigencias || []).map((x) => ({ tipo: x.tipo || "providencia", nome: String(x.nome || "Exigência"), descricao: String(x.descricao || ""), referencia: x.referencia || "", prazoEmissaoDias: Number.isFinite(+x.prazoEmissaoDias) && +x.prazoEmissaoDias > 0 ? +x.prazoEmissaoDias : null, condicao: x.condicao || "", natureza: x.natureza === "providencia" ? "providencia" : "documento", modelo: x.modelo || "outro", quando: x.quando || "" })), observacoes: r.observacoes || "",
       meta: { modelo, paginasEnviadas, paginasTotal, ms: Date.now() - t0, inputTokens: uso.input_tokens, outputTokens: uso.output_tokens, stopReason: resp.stop_reason } };
   } catch (e) { if (e instanceof HttpsError) throw e; console.error("extrairHabilitacao:", e); throw new HttpsError("internal", `Erro no servidor: ${e.message || e}`); }
+});
+
+// Auditoria do concorrente: lê os PDFs do concorrente (proposta, habilitação) + trechos do edital e devolve atendimento ponto a ponto, intenção e razões de recurso.
+const RE_PROPOSTA = /proposta|validade\s+da\s+proposta|prazo\s+de\s+entrega|garantia|marca|modelo|cat[áa]logo|julgamento|desclassifica/i;
+function paginasRecurso(paginas) {
+  const sel = new Set([0, 1].filter((k) => k < paginas.length));
+  paginas.forEach((t, k) => { const txt = t || ""; if (RE_SECAO.test(txt) || (txt.match(new RegExp(RE_HAB.source, "gi")) || []).length >= 3 || (txt.match(new RegExp(RE_PROPOSTA.source, "gi")) || []).length >= 4) sel.add(k); });
+  return [...sel].sort((a, b) => a - b).slice(0, 70);
+}
+exports.auditarConcorrente = onCall({ secrets: [ANTHROPIC_API_KEY], memory: "2GiB", timeoutSeconds: 540, cors: true, invoker: "public" }, async (req) => {
+  try {
+    if (!req.auth) throw new HttpsError("unauthenticated", "Faça login para usar a IA.");
+    const { arquivosEdital = [], arquivosConcorrente = [], contexto = {}, prompt } = req.data || {}; const modelo = escolherModelo(req.data?.modelo);
+    if (!Array.isArray(arquivosConcorrente) || !arquivosConcorrente.length) throw new HttpsError("invalid-argument", "Anexe ao menos um documento do concorrente.");
+    if (arquivosConcorrente.length > 6 || arquivosEdital.length > 4) throw new HttpsError("invalid-argument", "No máximo 6 PDFs do concorrente e 4 do edital.");
+    const bucket = admin.storage().bucket(); const content = []; let pagsEdital = 0, pagsConc = 0;
+    const ler = async (a, prefixo) => { if (typeof a.path !== "string" || !a.path.startsWith(prefixo)) throw new HttpsError("invalid-argument", "Caminho de arquivo inválido.");
+      let buf; try { [buf] = await bucket.file(a.path).download(); } catch (e) { throw new HttpsError("not-found", `Não encontrei ${a.nome || a.path} no Storage.`); }
+      let lido = { paginas: [], semTexto: [], imagens: [] }, falhou = false; try { lido = await lerPdf(buf, { comImagens: false }); } catch (e) { falhou = true; }
+      return { buf, lido, nome: a.nome || a.path.split("/").pop(), imagem: falhou || (lido.paginas.length && lido.semTexto.length > lido.paginas.length * 0.5) }; };
+    // edital: só trechos relevantes
+    for (let i = 0; i < arquivosEdital.length; i++) { const { buf, lido, nome, imagem } = await ler(arquivosEdital[i], "anexos/editais/");
+      if (imagem) { content.push({ type: "text", text: `EDITAL ${i + 1}: ${nome} (lido por imagem)` }); content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: buf.toString("base64") } }); pagsEdital += lido.paginas.length || 1; continue; }
+      const sel = paginasRecurso(lido.paginas); pagsEdital += sel.length;
+      content.push({ type: "text", text: `=== EDITAL ${i + 1}: ${nome} — trechos (${sel.length} de ${lido.paginas.length} páginas) ===\n` + sel.map((k) => `--- Edital — página ${k + 1} ---\n${lido.paginas[k] || "[página sem texto]"}`).join("\n\n") }); }
+    // concorrente: documentos inteiros (limite de 150 páginas no total)
+    let restante = 150;
+    for (let i = 0; i < arquivosConcorrente.length; i++) { const { buf, lido, nome, imagem } = await ler(arquivosConcorrente[i], "anexos/concorrentes/");
+      if (imagem) { content.push({ type: "text", text: `DOCUMENTO DO CONCORRENTE ${i + 1}: ${nome} (lido por imagem)` }); content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: buf.toString("base64") } }); pagsConc += lido.paginas.length || 1; continue; }
+      const n = Math.min(lido.paginas.length, restante); restante -= n; pagsConc += n;
+      content.push({ type: "text", text: `=== DOCUMENTO DO CONCORRENTE ${i + 1}: ${nome} (${lido.paginas.length} páginas${n < lido.paginas.length ? `; enviadas as ${n} primeiras` : ""}) ===\n` + lido.paginas.slice(0, n).map((t, k) => `--- ${nome} — página ${k + 1} ---\n${t || "[página sem texto]"}`).join("\n\n") }); }
+    content.push({ type: "text", text: `Audite os documentos do concorrente contra o edital (trechos acima, especificações dos itens e checklist no sistema). Cite sempre cláusula/página do edital e documento/página do concorrente. Chame a ferramenta registrar_auditoria.` });
+    const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value(), maxRetries: 1, timeout: 480000 }); const t0 = Date.now();
+    console.log("auditarConcorrente: paginas edital", pagsEdital, "concorrente", pagsConc, "papel", contexto.papel);
+    let resp;
+    try { resp = await client.messages.stream({ model: modelo, max_tokens: 16000, system: systemPromptRecurso(prompt, contexto), tools: [TOOL_REC], tool_choice: { type: "tool", name: "registrar_auditoria" }, messages: [{ role: "user", content }] }).finalMessage(); }
+    catch (e) { console.error("Anthropic:", e); throw new HttpsError("internal", `Falha na IA: ${e.status || ""} ${e.message || e}`); }
+    const bloco = (resp.content || []).find((c) => c.type === "tool_use"); const r = bloco?.input;
+    if (!r) throw new HttpsError("internal", "A IA não devolveu a auditoria em formato utilizável.");
+    console.log("auditarConcorrente: stop", resp.stop_reason, "pontos", (r.pontos || []).length, "out", resp.usage?.output_tokens);
+    const uso = resp.usage || {};
+    return { pontos: (r.pontos || []).map((x) => ({ area: x.area || "proposta", exigencia: String(x.exigencia || ""), referenciaEdital: x.referenciaEdital || "", evidencia: x.evidencia || "", resultado: ["atendeu", "nao_atendeu", "duvida"].includes(x.resultado) ? x.resultado : "duvida", solidez: ["insanavel", "formal", "duvida", "ok"].includes(x.solidez) ? x.solidez : "duvida", fundamento: x.fundamento || "", item: x.item || "" })),
+      resumo: r.resumo || "", recomendacao: r.recomendacao || "", intencao: r.intencao || "", razoes: r.razoes || "", documentosFaltantes: Array.isArray(r.documentosFaltantes) ? r.documentosFaltantes : [],
+      meta: { modelo, pagsEdital, pagsConc, ms: Date.now() - t0, inputTokens: uso.input_tokens, outputTokens: uso.output_tokens, stopReason: resp.stop_reason } };
+  } catch (e) { if (e instanceof HttpsError) throw e; console.error("auditarConcorrente:", e); throw new HttpsError("internal", `Erro no servidor: ${e.message || e}`); }
 });

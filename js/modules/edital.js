@@ -1,27 +1,27 @@
 // Analisar edital (IA) — Etapa A: leitura do edital e dos anexos, sem gravar nada no banco.
 // Aba Resumo: 7 campos (órgão, nº, município/UF, validade, amostra, entrega, garantia) com base, documentação especial, observações.
 // Aba Itens: itens do portfólio encontrados, com página. A proposta (Etapa D) virá depois.
-import { analisarEdital, casarItens, extrairDeclaracoes, extrairHabilitacao } from "../core/ia.js?v=20261207-164848";
-import { gerarPdfDeclaracoes, nomeArquivoDecl } from "../pdf/declaracoes.js?v=20261207-164848";
-import { iniciarBalanco, dadosBalancoIA, temBalanco } from "../core/balanco.js?v=20261207-164848";
-import { docsParaData, cruzarHabilitacao, resumoHabilitacao, categoriaDoTipo, catNome } from "../core/documentos.js?v=20261207-164848";
-import { abrirFormDocumento } from "./documentos.js?v=20261207-164848";
-import { EMPRESA } from "../core/pdf.js?v=20261207-164848";
-import { candidatosPara, nomeFamilia, historicoProduto } from "../core/casar.js?v=20261207-164848";
-import { iniciarPreco, piso, pedidoMinimoSemAjuste, custoVencido, getCfg, notaEncargo } from "../core/preco.js?v=20261207-164848";
-import { lanceDesempate } from "../core/resultados.js?v=20261207-164848";
-import { getRegras, iniciarRegras, getPrompts, iniciarPrompts } from "./parametros.js?v=20261207-164848";
-import { store } from "../core/store.js?v=20261207-164848";
-import { ssel } from "../core/ssel.js?v=20261207-164848";
-import { podeEditar, currentUser } from "../core/auth.js?v=20261207-164848";
-import { formModal, lerForm, campo, inputTxt, inputNum, inputData, select, linha, exportarExcel, exportarExcelFormatado, abrirExcel, salvarWorkbook, XL, UFS } from "../core/forms.js?v=20261207-164848";
-import { newId } from "../core/store.js?v=20261207-164848";
-import { navigate } from "../core/router.js?v=20261207-164848";
-import { opcoesOrgaos, TIPOS } from "./licitacoes.js?v=20261207-164848";
-import { toTitleCase, dataLocal, hojeIso, fmtDc } from "../core/utils.js?v=20261207-164848";
-import { toast, icon, tag, vazio, closeModal, confirmar } from "../core/ui.js?v=20261207-164848";
-import { esc, fmt, fmtNum, fmtD, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261207-164848";
-import { copiarTexto } from "../core/regua.js?v=20261207-164848";
+import { analisarEdital, casarItens, extrairDeclaracoes, extrairHabilitacao, enviarDocsConcorrente, auditarConcorrente } from "../core/ia.js?v=20261207-172550";
+import { gerarPdfDeclaracoes, nomeArquivoDecl } from "../pdf/declaracoes.js?v=20261207-172550";
+import { iniciarBalanco, dadosBalancoIA, temBalanco } from "../core/balanco.js?v=20261207-172550";
+import { docsParaData, cruzarHabilitacao, resumoHabilitacao, categoriaDoTipo, catNome } from "../core/documentos.js?v=20261207-172550";
+import { abrirFormDocumento } from "./documentos.js?v=20261207-172550";
+import { EMPRESA } from "../core/pdf.js?v=20261207-172550";
+import { candidatosPara, nomeFamilia, historicoProduto } from "../core/casar.js?v=20261207-172550";
+import { iniciarPreco, piso, pedidoMinimoSemAjuste, custoVencido, getCfg, notaEncargo } from "../core/preco.js?v=20261207-172550";
+import { lanceDesempate } from "../core/resultados.js?v=20261207-172550";
+import { getRegras, iniciarRegras, getPrompts, iniciarPrompts } from "./parametros.js?v=20261207-172550";
+import { store } from "../core/store.js?v=20261207-172550";
+import { ssel } from "../core/ssel.js?v=20261207-172550";
+import { podeEditar, currentUser } from "../core/auth.js?v=20261207-172550";
+import { formModal, lerForm, campo, inputTxt, inputNum, inputData, select, linha, exportarExcel, exportarExcelFormatado, abrirExcel, salvarWorkbook, XL, UFS } from "../core/forms.js?v=20261207-172550";
+import { newId } from "../core/store.js?v=20261207-172550";
+import { navigate } from "../core/router.js?v=20261207-172550";
+import { opcoesOrgaos, TIPOS } from "./licitacoes.js?v=20261207-172550";
+import { toTitleCase, dataLocal, hojeIso, fmtDc } from "../core/utils.js?v=20261207-172550";
+import { toast, icon, tag, vazio, closeModal, confirmar } from "../core/ui.js?v=20261207-172550";
+import { esc, fmt, fmtNum, fmtD, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261207-172550";
+import { copiarTexto } from "../core/regua.js?v=20261207-172550";
 
 let ultima = null, arquivos = [], ocupado = false, aba = "edital", modelo = "claude-haiku-5-5";
 const MODELOS = [["claude-haiku-5-5", "Haiku — econômico (padrão)"], ["claude-sonnet-5-5", "Sonnet — mais preciso (~3× o custo)"]];
@@ -125,12 +125,13 @@ function mostrar(el) {
       <div style="text-align:right;max-width:420px">${tag(s.txt, s.cor)}${s.lista.length ? `<ul class="muted" style="font-size:12px;margin:6px 0 0;padding-left:18px;text-align:left">${s.lista.slice(0, 4).map((x) => `<li>${esc(x.length > 90 ? x.slice(0, 87) + "…" : x)}</li>`).join("")}${s.lista.length > 4 ? `<li>+ ${s.lista.length - 4} — veja o alerta completo abaixo</li>` : ""}</ul>` : ""}</div>
     </div>
     ${semTexto.length ? `<div class="card-body" style="padding-top:0"><div class="info-box" style="border-color:var(--amber)"><div><div class="k">PDF lido por imagem — confira as referências</div>${semTexto.map((d) => `${esc(d.nome)}: ${d.semTexto} de ${d.paginas} páginas sem texto`).join(" · ")}</div></div></div>` : ""}</div>
-    <div class="tabs"><button class="tab ${aba === "edital" ? "active" : ""}" data-act="aba" data-id="edital">Resumo do edital</button><button class="tab ${aba === "itens" ? "active" : ""}" data-act="aba" data-id="itens">Itens do portfólio (${(r.itens || []).length})</button><button class="tab ${aba === "corr" ? "active" : ""}" data-act="aba" data-id="corr">Correspondência${r.correspondencia ? ` (${r.correspondencia.filter((c) => c.produtoId).length}/${(r.itens || []).length})` : ""}</button><button class="tab ${aba === "decl" ? "active" : ""}" data-act="aba" data-id="decl">Declarações${r.declaracoes ? ` (${r.declaracoes.length})` : ""}</button><button class="tab ${aba === "hab" ? "active" : ""}" data-act="aba" data-id="hab">Habilitação${r.habilitacao ? ` (${r.habilitacao.length})` : ""}</button></div>
-    ${aba === "edital" ? abaEdital(r, L) : aba === "itens" ? abaItens(r) : aba === "decl" ? abaDecl(r) : aba === "hab" ? abaHab(r) : abaCorr(r, el)}
+    <div class="tabs"><button class="tab ${aba === "edital" ? "active" : ""}" data-act="aba" data-id="edital">Resumo do edital</button><button class="tab ${aba === "itens" ? "active" : ""}" data-act="aba" data-id="itens">Itens do portfólio (${(r.itens || []).length})</button><button class="tab ${aba === "corr" ? "active" : ""}" data-act="aba" data-id="corr">Correspondência${r.correspondencia ? ` (${r.correspondencia.filter((c) => c.produtoId).length}/${(r.itens || []).length})` : ""}</button><button class="tab ${aba === "decl" ? "active" : ""}" data-act="aba" data-id="decl">Declarações${r.declaracoes ? ` (${r.declaracoes.length})` : ""}</button><button class="tab ${aba === "hab" ? "active" : ""}" data-act="aba" data-id="hab">Habilitação${r.habilitacao ? ` (${r.habilitacao.length})` : ""}</button><button class="tab ${aba === "rec" ? "active" : ""}" data-act="aba" data-id="rec">Recurso${r.recurso?.pontos ? ` (${r.recurso.pontos.filter((p) => p.resultado === "nao_atendeu").length})` : ""}</button></div>
+    ${aba === "edital" ? abaEdital(r, L) : aba === "itens" ? abaItens(r) : aba === "decl" ? abaDecl(r) : aba === "hab" ? abaHab(r) : aba === "rec" ? abaRec(r) : abaCorr(r, el)}
     <p class="muted" style="font-size:11.5px;margin-top:12px">${esc(m.modelo || "")} · ${m.paginas || 0} página(s) · ${fmtNum((m.tokensEntrada || 0) + (m.tokensCache || 0))} tokens lidos · ${fmtNum(m.tokensSaida)} gerados${(r.documentos || []).some((d) => d.modo === "pdf") ? " · <strong>modo PDF (escaneado)</strong>" : ""} · ${m.segundos || 0}s${m.stopReason === "max_tokens" ? (m.complementoResumo ? " · <strong style=\"color:var(--amber-txt)\">lista de itens pode estar incompleta (limite de resposta); resumo obtido em 2ª chamada</strong>" : " · <strong style=\"color:var(--red)\">resposta truncada — edital muito extenso, divida os PDFs</strong>") : ""} · arquivos: ${esc((r.arquivosNomes || []).join(", "))}</p>`;
   if (aba === "corr") ligarCorr(el);
   if (aba === "decl") ligarDecl(el);
   if (aba === "hab") ligarHab(el);
+  if (aba === "rec") ligarRec(el);
 }
 
 // ---------- Etapa C: correspondência ----------
@@ -563,7 +564,94 @@ function ligarHab(el) {
     if (act === "hab-reconferir") { mostrar(el); toast("Cruzamento refeito com o cadastro atual."); return; }
     if (act === "hab-cadastrar") { const x = r.habilitacao[+b.dataset.i]; if (!x) return; abrirFormDocumento(null, { modelo: x.modelo && x.modelo !== "outro" ? x.modelo : "", nome: x.nome, categoria: categoriaDoTipo(x.tipo), obs: `Exigido no ${numeroCurto(r.resumo?.numero) || "edital"} — ${x.referencia || ""}${x.condicao ? ` · ${x.condicao}` : ""}` }); return; }
     if (act === "hab-kit") { const linhas = cruzarHabilitacao(r.habilitacao, store.get("documentos"), ""); const ids = []; linhas.forEach((l) => l.docs.forEach((d) => { if (d.anexo?.url && !ids.includes(d.id)) ids.push(d.id); })); if (!ids.length) return toast("Nenhum documento exigido tem anexo cadastrado.", "aviso");
-      const { gerarKitIds } = await import("./documentos.js?v=20261207-164848"); gerarKitIds("pdf", ids, `kit do ${numeroCurto(r.resumo?.numero) || "edital"}`); return; }
+      const { gerarKitIds } = await import("./documentos.js?v=20261207-172550"); gerarKitIds("pdf", ids, `kit do ${numeroCurto(r.resumo?.numero) || "edital"}`); return; }
+  });
+}
+// ---------- Recurso: auditoria dos documentos do concorrente + peças ----------
+let gerandoRec = false, enviandoRec = false;
+const REC_STATUS = [["preparo", "Em preparo"], ["intencao", "Intenção registrada"], ["protocolado", "Recurso protocolado"], ["contrarrazoes", "Contrarrazões protocoladas"], ["provido", "Provido"], ["negado", "Negado"], ["nao_recorrer", "Decidido não recorrer"]];
+const AREA_REC = { proposta: "Proposta", especificacao: "Especificação", habilitacao: "Habilitação", declaracoes: "Declarações", providencia: "Providência" };
+const SOLIDEZ = { insanavel: ["Vício insanável", "var(--red)"], formal: ["Falha formal (diligência)", "var(--orange)"], duvida: ["Dúvida", "var(--muted)"], ok: ["", "var(--green)"] };
+function abaRec(r) {
+  const R = r.recurso || {}; const arqs = R.arquivos || []; const pode = podeEditar();
+  const form = `<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>Concorrente e documentos</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <select class="input input-sm" data-rec="status" title="Situação do recurso">${REC_STATUS.map(([k, n]) => `<option value="${k}" ${(R.status || "preparo") === k ? "selected" : ""}>${n}</option>`).join("")}</select>
+      <button class="btn ${R.pontos ? "btn-ghost" : "btn-primary"} btn-sm" data-act="rec-auditar" ${gerandoRec || !arqs.length ? "disabled" : ""} title="${arqs.length ? "Lê os documentos do concorrente e compara com o edital (gasta tokens)" : "Anexe os documentos do concorrente primeiro"}">${gerandoRec ? `<span class="spin"></span> Auditando…` : R.pontos ? `${icon("refresh")} Auditar de novo com a IA` : `${icon("bulb")} Auditar com a IA`}</button></div></div>
+    <div class="card-body">
+      <div class="form-row" style="display:grid;grid-template-columns:140px 1fr 160px 1fr;gap:10px">
+        <label class="field"><span>Nosso papel</span><select data-rec="papel"><option value="recorrente" ${(R.papel || "recorrente") === "recorrente" ? "selected" : ""}>Recorrente (vamos recorrer)</option><option value="recorrida" ${R.papel === "recorrida" ? "selected" : ""}>Recorrida (vão recorrer de nós)</option></select></label>
+        <label class="field"><span>Concorrente</span><input data-rec="concorrente" value="${esc(R.concorrente || "")}" placeholder="razão social"></label>
+        <label class="field"><span>CNPJ</span><input data-rec="cnpj" value="${esc(R.cnpj || "")}"></label>
+        <label class="field"><span>Itens / lotes em disputa</span><input data-rec="itens" value="${esc(R.itens || "")}" placeholder="ex.: 3, 7 e 12 (ou lote 2)"></label>
+      </div>
+      <div class="form-row" style="display:grid;grid-template-columns:200px 160px 1fr;gap:10px;margin-top:10px">
+        <label class="field"><span>Prazo da intenção de recurso</span><input type="datetime-local" data-rec="prazoIntencao" value="${esc(R.prazoIntencao || "")}"></label>
+        <label class="field"><span>Prazo das razões</span><input type="date" data-rec="prazoRazoes" value="${esc(R.prazoRazoes || "")}"></label>
+        <label class="field"><span>Observações</span><input data-rec="obs" value="${esc(R.obs || "")}" placeholder="o que o portal mostrou, decisão do pregoeiro…"></label>
+      </div>
+      <div class="field" style="margin-top:10px"><span>Documentos do concorrente (proposta readequada, habilitação, catálogos — PDF, até 6)</span>
+        <div class="doc-lista-rec">${arqs.map((a, i) => `<span class="tag tag-gray" style="margin:2px 4px 2px 0"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.nome)}</a>${pode ? ` <button type="button" class="icon-btn sm" data-act="rec-rm" data-i="${i}" title="Remover" style="width:18px;height:18px">×</button>` : ""}</span>`).join("") || '<span class="muted" style="font-size:12.5px">nenhum anexado</span>'}</div>
+        ${pode ? `<label class="dropzone" style="margin-top:6px;padding:10px"><input type="file" id="rec-files" hidden multiple accept=".pdf"><span>${enviandoRec ? '<span class="spin"></span> Enviando…' : "Clique para anexar os PDFs do concorrente"}</span></label>` : ""}</div>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">A IA aponta indícios com cláusula/página; a decisão de recorrer e a revisão final das peças são da RLUX (e de advogado quando o valor justificar). Documentos escaneados passam por leitura de imagem, mais cara e menos precisa.</p>
+    </div></div>`;
+  if (!R.pontos) return form + `<div class="card"><div class="card-body"><p class="muted" style="margin:0;font-size:13px">Anexe os documentos e clique em <strong>Auditar com a IA</strong>: ela compara proposta e habilitação do concorrente com o edital (especificações dos itens, checklist de habilitação, declarações), classifica cada falha (vício insanável × falha formal sanável por diligência) e redige a intenção de recurso e as razões — ou as contrarrazões, se o papel for "recorrida".</p></div></div>`;
+  const pts = R.pontos; const falhas = pts.filter((p) => p.resultado === "nao_atendeu"); const ins = falhas.filter((p) => p.solidez === "insanavel").length; const form_ = falhas.filter((p) => p.solidez === "formal").length; const duv = pts.filter((p) => p.resultado === "duvida").length;
+  const rec = { recorrer: ["Recomendação: recorrer", "tag-red"], pedir_diligencia: ["Recomendação: pedir diligência", "tag-amber"], nao_recorrer: ["Recomendação: não recorrer", "tag-green"] }[R.recomendacao] || ["", "tag-gray"];
+  const corRes = { atendeu: "var(--green)", nao_atendeu: "var(--red)", duvida: "var(--orange)" }; const txtRes = { atendeu: "Atendeu", nao_atendeu: "Não atendeu", duvida: "Dúvida" };
+  const peca = R.papel === "recorrida";
+  return form + `
+    <div class="card" style="margin-bottom:14px"><div class="card-head"><h2>Auditoria — ${esc(R.concorrente || "concorrente")}</h2>${rec[0] ? tag(rec[0], rec[1]) : ""}</div>
+      <div class="card-body" style="font-size:13px"><p style="margin:0 0 8px">${esc(R.resumo || "")}</p>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;font-weight:600"><span style="color:var(--red)">● ${ins} vício(s) insanável(is)</span><span style="color:var(--orange)">● ${form_} falha(s) formal(is)</span><span class="muted">● ${duv} dúvida(s)</span><span style="color:var(--green)">● ${pts.filter((p) => p.resultado === "atendeu").length} atendido(s)</span><span class="muted" style="margin-left:auto;font-weight:400">${R.meta?.pagsConc ? `IA leu ${R.meta.pagsConc} página(s) do concorrente e ${R.meta.pagsEdital} do edital` : ""}</span></div>
+        ${R.documentosFaltantes?.length ? `<div class="info-box" style="margin-top:10px;border-color:var(--amber)"><div><div class="k">Documentos que fariam diferença e não foram enviados</div>${R.documentosFaltantes.map((d) => esc(d)).join(" · ")}</div></div>` : ""}</div>
+      <div class="table-wrap"><table><thead><tr><th style="width:110px">Área</th><th>Exigência do edital</th><th>Evidência no documento do concorrente</th><th>Resultado</th><th>Fundamento</th></tr></thead><tbody>
+        ${pts.map((p) => { const [sTxt, sCor] = SOLIDEZ[p.solidez] || SOLIDEZ.duvida; return `<tr style="${p.resultado === "nao_atendeu" && p.solidez === "insanavel" ? "background:var(--red-bg)" : p.resultado === "nao_atendeu" ? "background:var(--orange-bg)" : ""}">
+          <td><span class="tag tag-gray">${AREA_REC[p.area] || p.area}</span>${p.item ? `<div class="muted" style="font-size:11px;margin-top:3px">item ${esc(p.item)}</div>` : ""}</td>
+          <td><strong>${esc(p.exigencia)}</strong><div class="muted" style="font-size:11px">${esc(p.referenciaEdital || "")}</div></td>
+          <td style="font-size:12.5px">${esc(p.evidencia || "—")}</td>
+          <td><span style="color:${corRes[p.resultado]};font-weight:600;font-size:12px">${txtRes[p.resultado]}</span>${p.resultado !== "atendeu" && sTxt ? `<div style="font-size:11px;color:${sCor}">${sTxt}</div>` : ""}</td>
+          <td style="font-size:12px">${esc(p.fundamento || "")}</td></tr>`; }).join("")}
+      </tbody></table></div></div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-head"><h2>${peca ? "Manifestação contrária à intenção" : "Intenção de recurso"} <span class="muted" style="font-weight:400;font-size:12px">· para colar no portal</span></h2><button class="btn btn-ghost btn-sm" data-act="rec-copiar" data-campo="intencao">${icon("copy")} Copiar</button></div><div class="card-body"><textarea data-rec-txt="intencao" rows="8" style="width:100%;font-size:13px;line-height:1.5;resize:vertical">${esc(R.intencao || "")}</textarea>${R.prazoIntencao ? `<div class="muted" style="font-size:12px;margin-top:6px">prazo: ${esc(R.prazoIntencao.replace("T", " "))}</div>` : ""}</div></div>
+      <div class="card"><div class="card-head"><h2>${peca ? "Contrarrazões" : "Razões de recurso"}</h2><div style="display:flex;gap:8px"><button class="btn btn-ghost btn-sm" data-act="rec-copiar" data-campo="razoes">${icon("copy")} Copiar</button><button class="btn btn-primary btn-sm" data-act="rec-pdf">${icon("download")} PDF no timbrado</button></div></div><div class="card-body"><textarea data-rec-txt="razoes" rows="22" style="width:100%;font-size:13px;line-height:1.5;resize:vertical">${esc(R.razoes || "")}</textarea>${R.prazoRazoes ? `<div class="muted" style="font-size:12px;margin-top:6px">prazo: ${fmtD(R.prazoRazoes)}</div>` : ""}</div></div>
+    </div>`;
+}
+function ligarRec(el) {
+  const box = el.querySelector("#resultado"); if (!box || box._recLigado) return; box._recLigado = true;
+  let t = null; const salvarDepois = () => { clearTimeout(t); t = setTimeout(() => salvarAnalise(), 800); };
+  const R = () => (ultima.recurso ||= {});
+  box.addEventListener("input", (e) => { const i = e.target.closest("[data-rec],[data-rec-txt]"); if (!i || !ultima) return; const k = i.dataset.rec || i.dataset.recTxt; R()[k] = i.value; salvarDepois(); });
+  box.addEventListener("change", async (e) => {
+    const sel = e.target.closest("[data-rec]"); if (sel && ultima) { R()[sel.dataset.rec] = sel.value; salvarDepois(); }
+    if (e.target.id === "rec-files" && ultima) { const files = [...e.target.files].slice(0, 6); if (!files.length) return; if (((R().arquivos || []).length + files.length) > 6) return toast("No máximo 6 PDFs do concorrente.", "aviso");
+      if (!ultima.id) await salvarAnalise(ultima); enviandoRec = true; mostrar(el);
+      try { const novos = await enviarDocsConcorrente(ultima.id, files); R().arquivos = [...(R().arquivos || []), ...novos]; await salvarAnalise(ultima); toast(`${novos.length} arquivo(s) anexado(s).`); } catch (err) { toast(err.message || String(err), "erro", 8000); }
+      enviandoRec = false; mostrar(el); }
+  });
+  box.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-act]"); if (!b) return; const act = b.dataset.act; const r = ultima; if (!r) return;
+    if (act === "rec-rm") { R().arquivos.splice(+b.dataset.i, 1); await salvarAnalise(r); mostrar(el); return; }
+    if (act === "rec-copiar") { const txt = box.querySelector(`[data-rec-txt="${b.dataset.campo}"]`)?.value || ""; await copiarTexto(txt); toast("Texto copiado."); return; }
+    if (act === "rec-pdf") { const peca = R().papel === "recorrida"; const txt = box.querySelector('[data-rec-txt="razoes"]')?.value || R().razoes || ""; if (!txt.trim()) return toast("Não há texto para o PDF.", "aviso");
+      const doc = await gerarPdfDeclaracoes([{ titulo: peca ? "Contrarrazões de recurso" : "Razões de recurso administrativo", destinatario: "", texto: txt }], { data: new Date() }); doc.save(`${peca ? "contrarrazoes" : "razoes_recurso"}_${(numeroCurto(r.resumo?.numero) || "edital").replace(/[^\w]+/g, "_")}.pdf`); return; }
+    if (act === "rec-auditar") {
+      if (!(R().arquivos || []).length) return toast("Anexe os documentos do concorrente.", "aviso");
+      if (R().pontos && !await confirmar("Auditar de novo com a IA? A auditoria e as peças atuais serão substituídas (gasta tokens).")) return;
+      gerandoRec = true; mostrar(el);
+      try {
+        const Lr = r.resumo || {}; const certame = { "Órgão": limparNaoLoc(Lr.orgao), "UASG": limparNaoLoc(Lr.uasg), "Modalidade": modalidadeCurta(Lr.modalidade), "Número": numeroCurto(Lr.numero), "Município/UF": [Lr.municipio, Lr.estado].filter(Boolean).join("/"), "Objeto": limparNaoLoc(Lr.objeto), "Data da sessão": Lr.dataSessao || "", "Critério de julgamento": Lr.criterioJulgamento || "", "Pregoeiro/agente": (Lr.contatos || []).map((c) => `${c.nome || ""} ${c.cargo ? `(${c.cargo})` : ""}`).join("; ") };
+        const alvo = String(R().itens || "").toLowerCase(); const nums = alvo.match(/\d+/g) || [];
+        const itens = (r.itens || []).filter((it) => !nums.length || nums.includes(String(it.item).replace(/\D/g, "")) || (it.lote && nums.includes(String(it.lote)))).slice(0, 40).map((it) => ({ item: it.item, lote: it.lote || "", descricao: it.descricao, qtd: it.qtd, unidade: it.unidade, referencia: it.referencia || "" }));
+        const contexto = { papel: R().papel || "recorrente", certame, concorrente: { "Razão social": R().concorrente || "", CNPJ: R().cnpj || "", "Itens/lotes": R().itens || "", "Observações": R().obs || "" }, itens, habilitacao: (r.habilitacao || []).map((x) => ({ tipo: x.tipo, nome: x.nome, condicao: x.condicao, prazoEmissaoDias: x.prazoEmissaoDias, referencia: x.referencia })), declaracoes: (r.declaracoes || []).map((d) => d.titulo) };
+        const res = await auditarConcorrente({ arquivosEdital: (r.arquivos || []).map((a) => ({ path: a.path, nome: a.nome })), arquivosConcorrente: R().arquivos.map((a) => ({ path: a.path, nome: a.nome })), contexto, prompt: getPrompts().recurso, modelo });
+        Object.assign(R(), { pontos: res.pontos || [], resumo: res.resumo || "", recomendacao: res.recomendacao || "", intencao: res.intencao || "", razoes: res.razoes || "", documentosFaltantes: res.documentosFaltantes || [], meta: { ...(res.meta || {}), em: new Date().toISOString() } }); registrarUso(r, "recurso", res.meta);
+        await salvarAnalise(r); if (ultima !== r) { gerandoRec = false; toast("Auditoria pronta na análise anterior.", "aviso", 8000); return; }
+        const ins = (res.pontos || []).filter((p) => p.resultado === "nao_atendeu" && p.solidez === "insanavel").length;
+        toast(`${(res.pontos || []).length} ponto(s) auditado(s) · ${ins} vício(s) insanável(is)${res.meta?.stopReason === "max_tokens" ? " — resposta truncada, confira as peças" : ""}.`, ins ? "aviso" : "ok", 8000);
+      } catch (err) { toast(err.message || String(err), "erro", 9000); }
+      gerandoRec = false; mostrar(el); return;
+    }
   });
 }
 function ligarDecl(el) {

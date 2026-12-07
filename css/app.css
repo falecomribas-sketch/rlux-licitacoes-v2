@@ -507,8 +507,8 @@ a.btn { text-decoration: none; }
 
 /* dashboard: faixa "hoje" e detalhes */
 .dash-toolbar { justify-content: flex-start; align-items: center; gap: 12px; margin-bottom: 4px; }
-.hoje-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 1500px) { .hoje-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.hoje-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1700px) { .hoje-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 1300px) { .hoje-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .hoje-tile { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 12px 12px 14px; cursor: pointer; font: inherit; color: var(--text); transition: border-color .15s, transform .15s; }
 .hoje-tile:hover { border-color: var(--line-2); transform: translateY(-1px); }
