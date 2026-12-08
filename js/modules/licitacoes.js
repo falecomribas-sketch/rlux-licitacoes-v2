@@ -1,14 +1,14 @@
 // Licitações. Campos: id, numero, tipo, data, portalId, orgaoId, obs,
 // editalData, editalNome, trData, trNome (anexos: URL do Storage ou JSON legado)
-import { store, newId } from "../core/store.js?v=20261207-173606";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261207-173606";
-import { formModal, lerForm, campo, inputTxt, inputData, select, textarea, linha, exportarExcel } from "../core/forms.js?v=20261207-173606";
-import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261207-173606";
-import { esc, h, raw, fmtD, toTitleCase } from "../core/utils.js?v=20261207-173606";
-import { podeEditar } from "../core/auth.js?v=20261207-173606";
-import { getOrgao, getPortal } from "../core/domain.js?v=20261207-173606";
-import { ssel } from "../core/ssel.js?v=20261207-173606";
-import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261207-173606";
+import { store, newId } from "../core/store.js?v=20261208-130245";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-130245";
+import { formModal, lerForm, campo, inputTxt, inputData, select, textarea, linha, exportarExcel } from "../core/forms.js?v=20261208-130245";
+import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261208-130245";
+import { esc, h, raw, fmtD, toTitleCase } from "../core/utils.js?v=20261208-130245";
+import { podeEditar } from "../core/auth.js?v=20261208-130245";
+import { getOrgao, getPortal } from "../core/domain.js?v=20261208-130245";
+import { ssel } from "../core/ssel.js?v=20261208-130245";
+import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261208-130245";
 
 export const TIPOS = ["Pregão Eletrônico", "Dispensa Eletrônica", "Tomada de Preços", "Concorrência"];
 let unsub = null;

@@ -1,9 +1,9 @@
 // PDF da proposta comercial — portado do legado (gerarPDF), mesmo layout.
-import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL, TINTA, LINHA } from "../core/pdf.js?v=20261207-173606";
-import { store } from "../core/store.js?v=20261207-173606";
-import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20261207-173606";
-import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261207-173606";
-import { toast } from "../core/ui.js?v=20261207-173606";
+import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL, TINTA, LINHA } from "../core/pdf.js?v=20261208-130245";
+import { store } from "../core/store.js?v=20261208-130245";
+import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20261208-130245";
+import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261208-130245";
+import { toast } from "../core/ui.js?v=20261208-130245";
 
 function numPorExtenso(n) {
   const u = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
@@ -62,7 +62,8 @@ export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: tr
   if (opts.comCusto) { head.push("Custo"); cs[ci++] = { cellWidth: 22, halign: "right" }; }
   head.push("Preço Un."); cs[ci++] = { cellWidth: 24, halign: "right" };
   head.push("Total"); cs[ci++] = { cellWidth: 26, halign: "right" };
-  const rows = ordenarItens(p.itens || []).map((i) => { const r = [i.num || "", i.nome]; if (opts.comCodigo) r.push(i.codigo || ""); if (opts.comMarca) r.push(i.marca || ""); r.push(i.qtd); if (opts.comCusto) r.push(fmt(i.custo || 0)); r.push(fmt(i.preco), fmt(i.total)); return r; });
+  const prodsMarca = store.get("produtos"); const marcaDe = (i) => i.marca || prodsMarca.find((x) => x.id === i.produtoId)?.marca || "";
+  const rows = ordenarItens(p.itens || []).map((i) => { const r = [i.num || "", i.nome]; if (opts.comCodigo) r.push(i.codigo || ""); if (opts.comMarca) r.push(marcaDe(i)); r.push(i.qtd); if (opts.comCusto) r.push(fmt(i.custo || 0)); r.push(fmt(i.preco), fmt(i.total)); return r; });
 
   doc.autoTable({ ...tabelaPadrao({ styles: { fontSize: 7.5, cellPadding: 2, overflow: "linebreak", textColor: [30, 41, 59] }, headStyles: { fillColor: TINTA, textColor: AZUL, fontStyle: "bold", fontSize: 7.5, lineWidth: { bottom: .4 }, lineColor: AZUL }, footStyles: { fillColor: AZUL, textColor: 255, fontStyle: "bold", fontSize: 8.5 } }),
     head: [head], body: rows, startY: y, foot: [Array(head.length - 2).fill("").concat(["TOTAL", fmt(total)])],
@@ -116,7 +117,7 @@ export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: tr
       doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
       doc.text(`FICHA TÉCNICA — Item ${item.num || ""}: ${(item.nome || "").slice(0, 80)}`, 8, 12);
       doc.setFont("helvetica", "normal"); doc.setFontSize(7);
-      doc.text(`Código: ${item.codigo || "—"}   Marca: ${item.marca || "—"}   Qtd: ${item.qtd}   Preço Un.: ${fmt(item.preco)}`, 8, 22);
+      doc.text(`Código: ${item.codigo || "—"}   Marca: ${marcaDe(item) || "—"}   Qtd: ${item.qtd}   Preço Un.: ${fmt(item.preco)}`, 8, 22);
       try {
         const img = await imagemBase64(prod.prodFichaData);
         if (!img) throw 0;

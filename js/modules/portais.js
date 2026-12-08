@@ -1,12 +1,12 @@
 // Portais de licitação. Campos: id, sigla, nome, url, obs
-import { store, newId } from "../core/store.js?v=20261207-173606";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261207-173606";
-import { formModal, lerForm, campo, inputTxt, textarea, linha, exportarExcel } from "../core/forms.js?v=20261207-173606";
-import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261207-173606";
-import { esc, h, raw } from "../core/utils.js?v=20261207-173606";
-import { podeEditar } from "../core/auth.js?v=20261207-173606";
-import { getOrgao } from "../core/domain.js?v=20261207-173606";
-import { popover } from "../core/popover.js?v=20261207-173606";
+import { store, newId } from "../core/store.js?v=20261208-130245";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-130245";
+import { formModal, lerForm, campo, inputTxt, textarea, linha, exportarExcel } from "../core/forms.js?v=20261208-130245";
+import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261208-130245";
+import { esc, h, raw } from "../core/utils.js?v=20261208-130245";
+import { podeEditar } from "../core/auth.js?v=20261208-130245";
+import { getOrgao } from "../core/domain.js?v=20261208-130245";
+import { popover } from "../core/popover.js?v=20261208-130245";
 
 let unsub = null;
 

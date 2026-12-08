@@ -1,5 +1,5 @@
 // PDFs — jsPDF + autoTable carregados sob demanda, cabeçalho e rodapé padrão Rlux.
-import { toast } from "./ui.js?v=20261207-173606";
+import { toast } from "./ui.js?v=20261208-130245";
 
 export const EMPRESA = {
   nome: "RLUX ILUMINAÇÃO LTDA",

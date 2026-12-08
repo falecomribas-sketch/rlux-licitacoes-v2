@@ -1,21 +1,21 @@
 // Propostas. Campos: id, num, licitacaoId, status, criadoEm, itens[], espelhoDeAtaId?, geracao?
 // item: { num, produtoId, nome, codigo, marca, qtd, custo, preco, total }
-import { store, newId } from "../core/store.js?v=20261207-173606";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261207-173606";
-import { formModal, lerForm, campo, select, linha, exportarExcel } from "../core/forms.js?v=20261207-173606";
-import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261207-173606";
-import { esc, h, raw, fmt, fmtD, fmtNum, toTitleCase, diasAte, hojeIso } from "../core/utils.js?v=20261207-173606";
-import { podeEditar } from "../core/auth.js?v=20261207-173606";
-import { getLicit, getOrgao, getPortal, getCat, propTotal, propEmpenhado, propMargem, isEspelho, ataDaProposta, STATUS_CLASS, STATUS_VENCIDO, statusExibido, propostaRenovada } from "../core/domain.js?v=20261207-173606";
-import { ssel } from "../core/ssel.js?v=20261207-173606";
-import { opcoesOrgaos } from "./licitacoes.js?v=20261207-173606";
-import { gerarPdfProposta } from "../pdf/proposta.js?v=20261207-173606";
-import { iniciarPreco, piso, getCfg, lucroLiquido, lucroLiquidoPedido, freteEstimado, encargoUF, notaEncargo, encargoPct } from "../core/preco.js?v=20261207-173606";
-import { lerResultadosEffecti, resumoItem, classificarPerda, CLASSE_ROTULO, lanceDesempate } from "../core/resultados.js?v=20261207-173606";
-import { abrirAnaliseDaProposta, analiseDaProposta } from "./edital.js?v=20261207-173606";
-import { gerarPdfDeclaracoes } from "../pdf/declaracoes.js?v=20261207-173606";
-import { dataLocal } from "../core/utils.js?v=20261207-173606";
-import { comEntradas, entrada } from "../core/historico.js?v=20261207-173606";
+import { store, newId } from "../core/store.js?v=20261208-130245";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-130245";
+import { formModal, lerForm, campo, select, linha, exportarExcel } from "../core/forms.js?v=20261208-130245";
+import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261208-130245";
+import { esc, h, raw, fmt, fmtD, fmtNum, toTitleCase, diasAte, hojeIso } from "../core/utils.js?v=20261208-130245";
+import { podeEditar } from "../core/auth.js?v=20261208-130245";
+import { getLicit, getOrgao, getPortal, getCat, propTotal, propEmpenhado, propMargem, isEspelho, ataDaProposta, STATUS_CLASS, STATUS_VENCIDO, statusExibido, propostaRenovada } from "../core/domain.js?v=20261208-130245";
+import { ssel } from "../core/ssel.js?v=20261208-130245";
+import { opcoesOrgaos } from "./licitacoes.js?v=20261208-130245";
+import { gerarPdfProposta } from "../pdf/proposta.js?v=20261208-130245";
+import { iniciarPreco, piso, getCfg, lucroLiquido, lucroLiquidoPedido, freteEstimado, encargoUF, notaEncargo, encargoPct } from "../core/preco.js?v=20261208-130245";
+import { lerResultadosEffecti, resumoItem, classificarPerda, CLASSE_ROTULO, lanceDesempate } from "../core/resultados.js?v=20261208-130245";
+import { abrirAnaliseDaProposta, analiseDaProposta } from "./edital.js?v=20261208-130245";
+import { gerarPdfDeclaracoes } from "../pdf/declaracoes.js?v=20261208-130245";
+import { dataLocal } from "../core/utils.js?v=20261208-130245";
+import { comEntradas, entrada } from "../core/historico.js?v=20261208-130245";
 
 export const STATUS = ["Em Andamento", "Ag. Solic. Docs", "Enviei Docs", "Faturado Parcial", "Faturado Total", "Vencida", "Perdida"];
 let unsub = null;
@@ -268,14 +268,7 @@ function abrirForm(p = null) {
       form.querySelector("[data-ordenar]").addEventListener("click", () => { const nodes = [...cont.querySelectorAll(".item")]; const numDe = (n) => { const v = String(n.querySelector("[name=num]")?.value || "").trim(); const m = v.match(/\d+(?:[.,]\d+)?/); return m ? parseFloat(m[0].replace(",", ".")) : Infinity; };
         nodes.sort((a, b) => numDe(a) - numDe(b) || 0).forEach((n) => cont.appendChild(n)); toast("Itens ordenados pelo número."); });
       // Itens sem vínculo com o catálogo, mas com código: religa pelo código (puxa custo e marca que estiverem vazios)
-      const normCod = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-      const porCodigo = new Map(); store.get("produtos").forEach((pr) => { const k = normCod(pr.codigo); if (k && !porCodigo.has(k)) porCodigo.set(k, pr); });
-      const religados = [];
-      const itensIni = (p?.itens?.length ? p.itens : [{}]).map((d) => {
-        if (d.produtoId || !d.codigo) return d; const pr = porCodigo.get(normCod(d.codigo)); if (!pr) return d;
-        religados.push(`${d.num ? `item ${d.num} · ` : ""}${pr.codigo}`);
-        return { ...d, produtoId: pr.id, custo: +d.custo > 0 ? d.custo : (pr.custo || 0), marca: d.marca || pr.marca || "" };
-      });
+      const { itens: itensIni, religados } = religarPorCodigo(p?.itens?.length ? p.itens : [{}]);
       itensIni.forEach((d) => addItem(d));
       if (religados.length) toast(`${religados.length} item(ns) religado(s) ao catálogo pelo código (${religados.slice(0, 3).join("; ")}${religados.length > 3 ? "…" : ""}). Salve a proposta para manter o vínculo.`, "ok", 9000);
       m.querySelector("[data-pdf]")?.addEventListener("click", () => opcoesPdf(p));
@@ -308,19 +301,37 @@ function lerItem(n) {
 }
 
 // ---------- PDF: opções ----------
+// Religa ao catálogo, pelo código, os itens sem produtoId (puxa custo e marca que estiverem vazios). Devolve { itens, religados }.
+function religarPorCodigo(itens) {
+  const normCod = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const porCodigo = new Map(); store.get("produtos").forEach((pr) => { const k = normCod(pr.codigo); if (k && !porCodigo.has(k)) porCodigo.set(k, pr); });
+  const religados = [];
+  const out = (itens || []).map((d) => {
+    if (d.produtoId || !d.codigo) return d; const pr = porCodigo.get(normCod(d.codigo)); if (!pr) return d;
+    religados.push(`${d.num ? `item ${d.num} · ` : ""}${pr.codigo}`);
+    return { ...d, produtoId: pr.id, custo: +d.custo > 0 ? d.custo : (pr.custo || 0), marca: d.marca || pr.marca || "" };
+  });
+  return { itens: out, religados };
+}
+
 function opcoesPdf(p) {
   if (!p) return;
   const prods = store.get("produtos");
-  const lista = (p.itens || []).map((it, i) => { const tem = !!prods.find((x) => x.id === it.produtoId)?.prodFichaData;
-    return h`<div class="list-item"><div class="list-main"><div class="list-title">Item ${it.num || i + 1} — ${(it.nome || "").slice(0, 50)}</div></div>${raw(tag(tem ? "Ficha disponível" : "Sem ficha", tem ? "tag-green" : "tag-gray"))}</div>`; }).join("");
+  // Garante o vínculo com o catálogo antes do PDF (marca e ficha técnica vêm dele) e grava, para não repetir
+  const rl = religarPorCodigo(p.itens || []);
+  if (rl.religados.length) { p = { ...p, itens: rl.itens }; store.setItem("propostas", p).catch(console.error); toast(`${rl.religados.length} item(ns) religado(s) ao catálogo pelo código (${rl.religados.slice(0, 3).join("; ")}${rl.religados.length > 3 ? "…" : ""}).`, "ok", 7000); }
+  const temFicha = (it) => !!prods.find((x) => x.id === it.produtoId)?.prodFichaData;
+  const algumaFicha = (p.itens || []).some(temFicha);
+  const lista = (p.itens || []).map((it, i) => { const prod = prods.find((x) => x.id === it.produtoId); const tem = !!prod?.prodFichaData;
+    return h`<div class="list-item"><div class="list-main"><div class="list-title">Item ${it.num || i + 1} — ${(it.nome || "").slice(0, 50)}</div>${!prod ? raw(`<div class="muted" style="font-size:11.5px">Sem produto do catálogo — abra a proposta e selecione o produto do item para anexar a ficha</div>`) : ""}</div>${raw(tag(tem ? "Ficha disponível" : prod ? "Produto sem ficha" : "Sem produto", tem ? "tag-green" : prod ? "tag-gray" : "tag-amber"))}</div>`; }).join("");
   const m = openModal({ titulo: "Gerar PDF da proposta", largura: "sm",
     corpo: `<div class="form">
       <div><div class="help" style="margin-bottom:6px">Colunas da tabela</div>
         <label class="switch"><input type="checkbox" name="custo"> Incluir custo</label><br>
         <label class="switch"><input type="checkbox" name="marca" checked> Incluir marca</label><br>
         <label class="switch"><input type="checkbox" name="codigo" checked> Incluir código</label></div>
-      <div><label class="switch"><input type="checkbox" name="ficha"> Anexar fichas técnicas dos produtos</label>
-        <div class="list" id="fichas" hidden style="margin-top:8px;max-height:200px;overflow:auto">${lista}</div></div></div>`,
+      <div><label class="switch"><input type="checkbox" name="ficha" ${algumaFicha ? "checked" : ""}> Anexar fichas técnicas (catálogo) dos produtos</label>
+        <div class="list" id="fichas" ${algumaFicha ? "" : "hidden"} style="margin-top:8px;max-height:200px;overflow:auto">${lista}</div></div></div>`,
     rodape: `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" data-gerar>${icon("print")} Gerar PDF</button>` });
   m.querySelector("[name=ficha]").addEventListener("change", (e) => { m.querySelector("#fichas").hidden = !e.target.checked; });
   m.querySelector("[data-gerar]").addEventListener("click", async () => {

@@ -1,6 +1,6 @@
 // Aviso de nova versão: compara version.json do servidor com o carregado.
 // version.json é atualizado a cada publicação (scripts/publicar.sh).
-import { icon } from "./ui.js?v=20261207-173606";
+import { icon } from "./ui.js?v=20261208-130245";
 
 let atual = null;
 async function ler() {
