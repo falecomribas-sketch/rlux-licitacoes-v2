@@ -1,17 +1,18 @@
 // Empenhos. Campos: id, propostaId | adesaoId, numero, data, valorRecebido (valor do empenho),
 // itensRecebidos[] (qtd por item, na ordem dos itens da proposta/adesão), arqData
-import { store, newId } from "../core/store.js?v=20261208-130245";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-130245";
-import { formModal, lerForm, campo, inputTxt, inputData, linha, exportarExcel } from "../core/forms.js?v=20261208-130245";
-import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261208-130245";
-import { esc, fmt, fmtD, fmtNum, toTitleCase } from "../core/utils.js?v=20261208-130245";
-import { podeEditar } from "../core/auth.js?v=20261208-130245";
-import { getLicit, getOrgao, getProp, getPortal, getAta, propTotal, deduzirPapel, papelNome } from "../core/domain.js?v=20261208-130245";
-import { ssel } from "../core/ssel.js?v=20261208-130245";
-import { opcoesOrgaos } from "./licitacoes.js?v=20261208-130245";
-import { opcoesPropostas } from "./atas.js?v=20261208-130245";
-import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261208-130245";
-import { gerarPdfEmpenho } from "../pdf/empenho.js?v=20261208-130245";
+import { store, newId } from "../core/store.js?v=20261208-190842";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-190842";
+import { formModal, lerForm, campo, inputTxt, inputData, linha, exportarExcel } from "../core/forms.js?v=20261208-190842";
+import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261208-190842";
+import { anotarNoOrgao } from "../core/orgao-relacao.js?v=20261208-190842";
+import { esc, fmt, fmtD, fmtNum, toTitleCase } from "../core/utils.js?v=20261208-190842";
+import { podeEditar } from "../core/auth.js?v=20261208-190842";
+import { getLicit, getOrgao, getProp, getPortal, getAta, propTotal, deduzirPapel, papelNome } from "../core/domain.js?v=20261208-190842";
+import { ssel } from "../core/ssel.js?v=20261208-190842";
+import { opcoesOrgaos } from "./licitacoes.js?v=20261208-190842";
+import { opcoesPropostas } from "./atas.js?v=20261208-190842";
+import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261208-190842";
+import { gerarPdfEmpenho } from "../pdf/empenho.js?v=20261208-190842";
 
 let unsub = null, periodo = "mes";
 
@@ -71,11 +72,12 @@ export default {
         { key: "saldo", label: "Saldo", num: true, sort: (e) => empCtx(e).totalRef - totalGrupo(e), render: (e) => { const c = empCtx(e), t = totalGrupo(e), s = c.totalRef - t, pct = c.totalRef ? Math.round(t / c.totalRef * 100) : 0;
           return `${tag(fmt(s), s <= 0 ? "tag-green" : "tag-amber")}<div class="prog"><div class="prog-fill ${pct >= 100 ? "full" : ""}" style="width:${Math.min(pct, 100)}%"></div></div><span class="muted" style="font-size:11px">${pct}% empenhado</span>`; } },
         { key: "numero", label: "Nº empenho", render: (e) => `<strong>${esc(e.numero)}</strong><div style="margin-top:3px">${anexoBotoes(e.arqData, "Ordem")}</div>` },
-        { key: "acoes", label: "", sort: false, width: "120px", render: (e) => acoes(`<button class="icon-btn sm" data-act="pdf" data-id="${esc(e.id)}" title="PDF">${icon("print")}</button>`, ...(podeEditar() ? [btnEditar(e.id), btnExcluir(e.id, store.get("cobrancas").some((c) => c.empenhoId === e.id) ? "Tem cobrança vinculada" : "")] : [])) },
+        { key: "acoes", label: "", sort: false, width: "120px", render: (e) => acoes(`<button class="icon-btn sm" data-act="pdf" data-id="${esc(e.id)}" title="PDF">${icon("print")}</button>`, ...(podeEditar() ? [`<button class="icon-btn sm" data-act="orgao" data-id="${esc(e.id)}" title="Anotar no órgão (entrega fracionada, troca de marca, atraso…)">${icon("building")}</button>`, btnEditar(e.id), btnExcluir(e.id, store.get("cobrancas").some((c) => c.empenhoId === e.id) ? "Tem cobrança vinculada" : "")] : [])) },
       ],
     });
 
     onAction(el, {
+      orgao: (id) => { const e = store.find("empenhos", id); const c = empCtx(e); const oid = c.tipo === "adesao" ? (c.a?.orgaoId || c.o?.id) : c.o?.id; if (!oid) return toast("Este empenho não está ligado a um órgão cadastrado.", "aviso"); anotarNoOrgao(oid, { texto: `Empenho ${e.numero || ""}${c.pregao && c.pregao !== "—" ? ` · ${c.pregao}` : ""}: ` }); },
       per: (id) => { periodo = id; el.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c.dataset.id === id)); kpis(); tabela.refresh(); },
       novo: () => abrirForm(), editar: (id) => abrirForm(store.find("empenhos", id)), pdf: (id) => gerarPdfEmpenho(store.find("empenhos", id)),
       excluir: async (id) => { if (!await confirmar("Excluir este empenho?", { ok: "Excluir", perigo: true })) return; await store.remove("empenhos", id); toast("Empenho excluído."); },

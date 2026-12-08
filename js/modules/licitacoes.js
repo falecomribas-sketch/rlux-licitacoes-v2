@@ -1,14 +1,15 @@
 // Licitações. Campos: id, numero, tipo, data, portalId, orgaoId, obs,
 // editalData, editalNome, trData, trNome (anexos: URL do Storage ou JSON legado)
-import { store, newId } from "../core/store.js?v=20261208-130245";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-130245";
-import { formModal, lerForm, campo, inputTxt, inputData, select, textarea, linha, exportarExcel } from "../core/forms.js?v=20261208-130245";
-import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261208-130245";
-import { esc, h, raw, fmtD, toTitleCase } from "../core/utils.js?v=20261208-130245";
-import { podeEditar } from "../core/auth.js?v=20261208-130245";
-import { getOrgao, getPortal } from "../core/domain.js?v=20261208-130245";
-import { ssel } from "../core/ssel.js?v=20261208-130245";
-import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261208-130245";
+import { store, newId } from "../core/store.js?v=20261208-190842";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-190842";
+import { formModal, lerForm, campo, inputTxt, inputData, select, textarea, linha, exportarExcel } from "../core/forms.js?v=20261208-190842";
+import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261208-190842";
+import { esc, h, raw, fmtD, toTitleCase } from "../core/utils.js?v=20261208-190842";
+import { podeEditar } from "../core/auth.js?v=20261208-190842";
+import { getOrgao, getPortal } from "../core/domain.js?v=20261208-190842";
+import { marcadorOrgao } from "../core/orgao-relacao.js?v=20261208-190842";
+import { ssel } from "../core/ssel.js?v=20261208-190842";
+import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261208-190842";
 
 export const TIPOS = ["Pregão Eletrônico", "Dispensa Eletrônica", "Tomada de Preços", "Concorrência"];
 let unsub = null;
@@ -64,7 +65,7 @@ export default {
         { key: "data", label: "Data", width: "100px", render: (l) => fmtD(l.data) },
         { key: "uasg", label: "UASG", width: "90px", sort: (l) => getOrgao(l.orgaoId).uasg || "", render: (l) => { const u = getOrgao(l.orgaoId).uasg; return u ? tag(u, "tag-purple") : '<span class="muted">—</span>'; } },
         { key: "numero", label: "Número", render: (l) => `<strong>${esc(l.numero)}</strong>${l.origemIA ? ` ${tag("IA", "tag-teal")}` : ""}` },
-        { key: "orgao", label: "Órgão", sort: (l) => getOrgao(l.orgaoId).nome || "", render: (l) => esc(toTitleCase(getOrgao(l.orgaoId).nome || "—")) },
+        { key: "orgao", label: "Órgão", sort: (l) => getOrgao(l.orgaoId).nome || "", render: (l) => { const o = getOrgao(l.orgaoId); return `${marcadorOrgao(o)}${esc(toTitleCase(o.nome || "—"))}`; } },
         { key: "tipo", label: "Tipo", render: (l) => tag(l.tipo || "—", "tag-blue") },
         { key: "portal", label: "Portal", sort: (l) => getPortal(l.portalId).sigla || "", render: (l) => tag(getPortal(l.portalId).sigla || "—", "tag-gray") },
         { key: "props", label: "Propostas", sort: (l) => propsDe(l.id).length, render: (l) => { const n = propsDe(l.id).length; return n === 0 ? tag("Sem proposta", "tag-orange") : tag(`${n} proposta${n > 1 ? "s" : ""}`, "tag-green"); } },

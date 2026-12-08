@@ -1,0 +1,122 @@
+// Relacionamento com o órgão: classificação (normal / atenção / evitar), motivos, histórico interno e indicadores
+// calculados dos dados que já existem (cobranças pagas, propostas, desclassificações).
+// Gravado no próprio órgão: o.relacao = { classif, motivos: [] }, o.historico = [...] (mesmo formato de historico.js).
+import { store } from "./store.js?v=20261208-190842";
+import { esc, fmtD, toTitleCase } from "./utils.js?v=20261208-190842";
+import { getLicit, getProp, isVencido } from "./domain.js?v=20261208-190842";
+import { formModal, lerForm, campo, select, linha } from "./forms.js?v=20261208-190842";
+import { toast, closeModal, icon } from "./ui.js?v=20261208-190842";
+import { entradasDe, comEntradas, entrada, blocoHistorico, ligarHistorico } from "./historico.js?v=20261208-190842";
+
+export const CLASSIF = [["normal", "Normal"], ["atencao", "Atenção"], ["evitar", "Evitar"]];
+export const MOTIVOS = [["atraso", "Paga com atraso"], ["fracionado", "Entrega muito fracionada"], ["penalizou", "Já nos penalizou"], ["marca", "Cria caso na troca de marca"], ["amostra", "Exige amostra / laudo além do edital"], ["comunicacao", "Comunicação difícil"]];
+export const LIMITE_ATRASO = 45; // dias — acima disso, "Paga com atraso" acende sozinho
+const motivoNome = (k) => (MOTIVOS.find((m) => m[0] === k) || [])[1] || k;
+
+// Órgão de uma cobrança (empenho → proposta/adesão → órgão; ou avulsa)
+function orgaoDaCobranca(c) {
+  if (c.avulsa) return c.avOrgaoId || "";
+  const e = store.find("empenhos", c.empenhoId); if (!e) return "";
+  if (e.adesaoId) { const a = store.find("adesoes", e.adesaoId); return a?.orgaoId || ""; }
+  const p = getProp(e.propostaId); return p ? (getLicit(p.licitacaoId).orgaoId || "") : "";
+}
+// Prazo médio entre a emissão da NF e o pagamento, nas cobranças pagas do órgão
+export function prazoMedioPagamento(orgaoId) {
+  const dias = store.get("cobrancas").filter((c) => c.status === "Pago" && c.pagamento && c.emissao && orgaoDaCobranca(c) === orgaoId)
+    .map((c) => Math.round((new Date(c.pagamento + "T00:00:00") - new Date(c.emissao + "T00:00:00")) / 864e5)).filter((d) => d >= 0 && d < 1000);
+  return { n: dias.length, dias: dias.length ? Math.round(dias.reduce((s, d) => s + d, 0) / dias.length) : null, max: dias.length ? Math.max(...dias) : null };
+}
+export function indicadores(orgaoId) {
+  const lics = store.get("licitacoes").filter((l) => l.orgaoId === orgaoId); const licIds = new Set(lics.map((l) => l.id));
+  const props = store.get("propostas").filter((p) => licIds.has(p.licitacaoId) && !p.espelhoDeAtaId);
+  const vencidas = props.filter(isVencido).length;
+  const penal = props.flatMap((p) => (p.desclassificacoes || []).map((d) => ({ ...d, prop: p })));
+  const ult = props.map((p) => ({ p, l: getLicit(p.licitacaoId) })).sort((a, b) => String(b.l.data || "").localeCompare(String(a.l.data || "")))[0] || null;
+  return { prazo: prazoMedioPagamento(orgaoId), propostas: { n: props.length, vencidas, pct: props.length ? Math.round(vencidas / props.length * 100) : null }, penalidades: penal, ultimo: ult ? { numero: ult.l.numero || "", tipo: ult.l.tipo || "", data: ult.l.data || "", status: ult.p.status || "" } : null };
+}
+// Situação consolidada: classificação gravada + motivos marcados + motivos automáticos
+export function relacaoDe(o) {
+  if (!o || !o.id) return { classif: "normal", motivos: [], auto: {}, nivel: "normal", ultima: null, textos: [] };
+  const r = o.relacao || {}; const motivos = new Set(r.motivos || []); const auto = {};
+  const pz = prazoMedioPagamento(o.id); if (pz.dias != null && pz.dias > LIMITE_ATRASO) { motivos.add("atraso"); auto.atraso = pz; }
+  const pen = indicadores(o.id).penalidades; if (pen.length) { motivos.add("penalizou"); auto.penalizou = pen.length; }
+  const classif = r.classif || "normal";
+  const nivel = classif === "evitar" ? "evitar" : classif === "atencao" || motivos.size ? "atencao" : "normal";
+  const textos = [...motivos].map((k) => k === "atraso" && auto.atraso ? `Paga com atraso (média de ${auto.atraso.dias} dias em ${auto.atraso.n} NF${auto.atraso.n > 1 ? "s" : ""})` : k === "penalizou" && auto.penalizou ? `Já nos penalizou (${auto.penalizou} desclassificação/penalidade registrada${auto.penalizou > 1 ? "s" : ""})` : motivoNome(k));
+  return { classif, motivos: [...motivos], auto, nivel, ultima: entradasDe(o)[0] || null, textos };
+}
+export const NIVEL_TAG = { normal: "tag-gray", atencao: "tag-amber", evitar: "tag-red" };
+export const nivelNome = (n) => (n === "evitar" ? "Evitar" : n === "atencao" ? "Atenção" : "Normal");
+// Marcador discreto para listas (triângulo âmbar / vermelho) — vazio para órgão normal
+export function marcadorOrgao(o) {
+  const r = relacaoDe(o); if (r.nivel === "normal") return "";
+  return `<span class="org-mark ${r.nivel}" title="${esc(nivelNome(r.nivel))}: ${esc(r.textos.join(" · ") || "sem motivo informado")}" aria-label="${esc(nivelNome(r.nivel))}"></span>`;
+}
+// Faixa de alerta (análise de edital, proposta). Vazia para órgão normal.
+export function faixaOrgao(o, { acao = "", semBotao = false } = {}) {
+  const r = relacaoDe(o); if (r.nivel === "normal") return "";
+  const nome = toTitleCase(o.nome || ""); const local = [o.municipio, o.estado].filter(Boolean).join("/");
+  const quando = r.ultima ? new Date(r.ultima.data).toLocaleDateString("pt-BR") : "";
+  return `<div class="org-faixa ${r.nivel}" role="status">${icon(r.nivel === "evitar" ? "x" : "alert", "ic")}<div style="flex:1;min-width:0">
+      <div class="org-faixa-t">${r.nivel === "evitar" ? "Órgão marcado como evitar" : "Órgão em atenção"} · ${esc(nome)}${local ? ` (${esc(local)})` : ""}</div>
+      <div class="org-faixa-m">${r.textos.length ? r.textos.map(esc).join(" · ") : "Classificado manualmente, sem motivo marcado"}</div>
+      ${r.ultima ? `<div class="org-faixa-n">Última anotação, ${quando}${r.ultima.por && r.ultima.por !== "sistema" ? ` (${esc(String(r.ultima.por).split("@")[0])})` : ""}: <em>“${esc(r.ultima.texto.slice(0, 180))}${r.ultima.texto.length > 180 ? "…" : ""}”</em></div>` : ""}</div>
+    ${acao}${semBotao ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-org-anotar="${esc(o.id)}">Ver / anotar</button>`}</div>`;
+}
+// Texto curto para contexto da IA / resumo
+export function resumoRelacao(o) { const r = relacaoDe(o); if (r.nivel === "normal") return ""; return `${nivelNome(r.nivel)}: ${r.textos.join("; ")}${r.ultima ? `. Última anotação: ${r.ultima.texto}` : ""}`; }
+
+// Campos do bloco "Relacionamento" (usado no formulário do órgão). Lê com lerRelacaoForm(form).
+export function blocoRelacao(o) {
+  const r = o?.relacao || {}; const marc = new Set(r.motivos || []); const ind = o?.id ? indicadores(o.id) : null; const rel = o?.id ? relacaoDe(o) : null;
+  const stat = (k, v, sub, bad) => `<div class="org-stat"><div class="k">${k}</div><div class="v ${bad ? "bad" : ""}">${v}</div><div class="muted" style="font-size:11px">${sub}</div></div>`;
+  return `<div class="form-section"><span>Relacionamento</span><span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0;font-size:12px">como este órgão se comporta conosco — alerta na análise de editais</span></div>
+    ${linha(campo("Classificação", select("rel_classif", CLASSIF, r.classif || "normal")),
+      `<div class="field" style="grid-column:span 2"><span>Motivos</span><div class="org-chips">${MOTIVOS.map(([k, n]) => `<label class="chip org-chip ${marc.has(k) ? "active" : ""}"><input type="checkbox" name="rel_m_${k}" ${marc.has(k) ? "checked" : ""} hidden>${esc(n)}${rel?.auto?.[k] ? ` <span class="muted" title="Detectado automaticamente">· auto</span>` : ""}</label>`).join("")}</div></div>`)}
+    ${ind ? `<div class="org-stats">
+      ${stat("Prazo médio de pagamento", ind.prazo.dias != null ? `${ind.prazo.dias} dias` : "—", ind.prazo.n ? `${ind.prazo.n} NF(s) paga(s) · emissão → pagamento · maior: ${ind.prazo.max} dias` : "sem NF paga registrada", ind.prazo.dias != null && ind.prazo.dias > LIMITE_ATRASO)}
+      ${stat("Propostas", ind.propostas.n, ind.propostas.n ? `${ind.propostas.vencidas} vencida(s) · ${ind.propostas.pct}%` : "nenhuma ainda", false)}
+      ${stat("Desclassificações / penalidades", ind.penalidades.length, ind.penalidades.length ? ind.penalidades.slice(0, 2).map((d) => `${fmtD(d.data)}${d.motivo ? ` · ${esc(d.motivo.slice(0, 40))}` : ""}`).join("; ") : "nenhuma registrada", ind.penalidades.length > 0)}
+      ${stat("Último certame", ind.ultimo ? esc(ind.ultimo.numero || "—") : "—", ind.ultimo ? `${ind.ultimo.data ? fmtD(ind.ultimo.data) : ""} · ${esc(ind.ultimo.status)}` : "", false)}
+    </div>` : ""}
+    ${blocoHistorico(o || {}, { rotulo: "Histórico interno", nome: "rel_nota" })}`;
+}
+export function ligarRelacao(form, o, salvarHistorico) {
+  form.querySelectorAll(".org-chip input").forEach((i) => i.addEventListener("change", () => i.closest(".org-chip").classList.toggle("active", i.checked)));
+  if (o?.id && salvarHistorico) ligarHistorico(form, o, salvarHistorico);
+}
+// Devolve { relacao, historico } a gravar no órgão a partir do form
+export function lerRelacaoForm(form, o) {
+  const v = lerForm(form); const motivos = MOTIVOS.map(([k]) => k).filter((k) => !!v[`rel_m_${k}`]);
+  const nota = (v.rel_nota || "").trim();
+  return { relacao: { classif: v.rel_classif || "normal", motivos }, historico: comEntradas(o || {}, nota ? [entrada(nota)] : []) };
+}
+
+// Caixinha "Anotar no órgão": classificação + motivos + anotação. pre = { texto, motivos: [] }
+export function anotarNoOrgao(orgaoId, pre = {}) {
+  const o = store.find("orgaos", orgaoId); if (!o) return toast("Órgão não encontrado.", "erro");
+  const r = o.relacao || {}; const marc = new Set([...(r.motivos || []), ...(pre.motivos || [])]); const rel = relacaoDe(o);
+  formModal({
+    titulo: `Anotar no órgão — ${toTitleCase(o.nome || "")}`, largura: "md", salvarTexto: "Salvar no órgão",
+    corpo: `
+      ${rel.nivel !== "normal" ? `<div class="org-faixa ${rel.nivel}" style="margin-bottom:8px">${icon(rel.nivel === "evitar" ? "x" : "alert", "ic")}<div><div class="org-faixa-t">${nivelNome(rel.nivel)}</div><div class="org-faixa-m">${rel.textos.map(esc).join(" · ") || "sem motivo marcado"}</div></div></div>` : ""}
+      ${linha(campo("Classificação", select("rel_classif", CLASSIF, r.classif || (pre.classif || "normal"))))}
+      <div class="field"><span>Motivos</span><div class="org-chips">${MOTIVOS.map(([k, n]) => `<label class="chip org-chip ${marc.has(k) ? "active" : ""}"><input type="checkbox" name="rel_m_${k}" ${marc.has(k) ? "checked" : ""} hidden>${esc(n)}</label>`).join("")}</div></div>
+      ${blocoHistorico(o, { rotulo: "Histórico interno", nome: "rel_nota" })}`,
+    onAberto(form) { ligarRelacao(form, o, async (novo) => { await store.setItem("orgaos", { ...store.find("orgaos", o.id), historico: novo }); }); if (pre.texto) { const ta = form.querySelector("[name=rel_nota]"); ta.value = pre.texto; ta.focus(); } },
+    async onSalvar(form) {
+      const atual = store.find("orgaos", o.id) || o; const { relacao, historico } = lerRelacaoForm(form, atual);
+      await store.setItem("orgaos", { ...atual, relacao, historico }); closeModal(); toast("Anotação registrada no órgão.");
+    },
+  });
+}
+// Entrada automática (tipo "sistema") + motivos, sem mexer na classificação. Usado por desclassificação, cobrança etc.
+export async function registrarNoOrgao(orgaoId, texto, motivos = []) {
+  const o = store.find("orgaos", orgaoId); if (!o || !texto) return;
+  const r = o.relacao || {}; const ms = new Set([...(r.motivos || []), ...motivos]);
+  await store.setItem("orgaos", { ...o, relacao: { classif: r.classif || "normal", motivos: [...ms] }, historico: comEntradas(o, [entrada(texto, "sistema")]) });
+}
+// Delegação de clique para os botões data-org-anotar dentro de um container
+export function ligarAnotarOrgao(el) {
+  el.addEventListener("click", (e) => { const b = e.target.closest("[data-org-anotar]"); if (!b) return; e.preventDefault(); anotarNoOrgao(b.dataset.orgAnotar); });
+}

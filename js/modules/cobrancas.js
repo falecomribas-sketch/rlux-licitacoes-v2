@@ -1,17 +1,18 @@
 // Cobrança financeira (notas fiscais a receber). Campos (iguais ao legado):
 // id, empenhoId | avulsa + avEmpenho/avOrgao/avOrgaoId/avPregao/avUasg, nf, emissao, valor,
 // vencimento, status, pagamento, obs, ultimaCobranca, qtdCobrancas, _atualizado
-import { store, newId } from "../core/store.js?v=20261208-130245";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-130245";
-import { formModal, lerForm, campo, inputTxt, inputNum, inputData, textarea, select, linha, exportarExcel, exportarExcelFormatado } from "../core/forms.js?v=20261208-130245";
-import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261208-130245";
-import { esc, fmt, fmtD, hojeIso, toTitleCase } from "../core/utils.js?v=20261208-130245";
-import { podeEditar } from "../core/auth.js?v=20261208-130245";
-import { getLicit, getOrgao, getProp, getAta, deduzirPapel, papelNome } from "../core/domain.js?v=20261208-130245";
-import { ssel } from "../core/ssel.js?v=20261208-130245";
-import { opcoesOrgaos } from "./licitacoes.js?v=20261208-130245";
-import { abrirClienteEmail, copiarTextoFormatado } from "../core/regua.js?v=20261208-130245";
-import { EMPRESA } from "../core/pdf.js?v=20261208-130245";
+import { store, newId } from "../core/store.js?v=20261208-190842";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-190842";
+import { formModal, lerForm, campo, inputTxt, inputNum, inputData, textarea, select, linha, exportarExcel, exportarExcelFormatado } from "../core/forms.js?v=20261208-190842";
+import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261208-190842";
+import { esc, fmt, fmtD, hojeIso, toTitleCase } from "../core/utils.js?v=20261208-190842";
+import { podeEditar } from "../core/auth.js?v=20261208-190842";
+import { getLicit, getOrgao, getProp, getAta, deduzirPapel, papelNome } from "../core/domain.js?v=20261208-190842";
+import { ssel } from "../core/ssel.js?v=20261208-190842";
+import { opcoesOrgaos } from "./licitacoes.js?v=20261208-190842";
+import { abrirClienteEmail, copiarTextoFormatado } from "../core/regua.js?v=20261208-190842";
+import { EMPRESA } from "../core/pdf.js?v=20261208-190842";
+import { anotarNoOrgao, LIMITE_ATRASO } from "../core/orgao-relacao.js?v=20261208-190842";
 
 export const STATUS_COB = ["Aguardando NF", "NF Emitida", "Material Enviado", "Aguardando Pagamento", "Pago", "Inadimplente"];
 const ST_CLS = { "Aguardando NF": "tag-gray", "NF Emitida": "tag-teal", "Material Enviado": "tag-purple", "Aguardando Pagamento": "tag-amber", Pago: "tag-green", Inadimplente: "tag-red" };
@@ -33,6 +34,14 @@ export function cobCtx(c) {
     if (c.avOrgaoId) { const o = store.find("orgaos", c.avOrgaoId); if (o) { orgaoNome = o.nome || orgaoNome; if (!c.avUasg && o.uasg) uasg = o.uasg; contatos = (o.contatos || []).filter((x) => x.email); emails = contatos.map((x) => x.email); orgaoId = o.id; } }
     return { uasg, pregao: c.avPregao || "—", orgaoNome, valor: c.valor || 0, emails, contatos, orgaoId, empNumero: c.avEmpenho || "—", avulsa: true }; }
   const e = store.find("empenhos", c.empenhoId); const ctx = empCtx(e); ctx.removido = !e; return ctx;
+}
+// Pagamento registrado com atraso relevante: oferece anotar no órgão (o prazo médio já é calculado sozinho; a anotação guarda o contexto)
+async function oferecerAnotacaoAtraso(c) {
+  if (!c.pagamento || !c.emissao) return; const dias = Math.round((new Date(c.pagamento + "T00:00:00") - new Date(c.emissao + "T00:00:00")) / 864e5);
+  const venc = c.vencimento ? Math.round((new Date(c.pagamento + "T00:00:00") - new Date(c.vencimento + "T00:00:00")) / 864e5) : null;
+  if (dias <= LIMITE_ATRASO && !(venc > 15)) return; const x = cobCtx(c); if (!x.orgaoId) return;
+  if (!await confirmar(`A NF ${c.nf || "?"} foi paga ${dias} dias após a emissão${venc > 0 ? ` (${venc} dias após o vencimento)` : ""}. Anotar no histórico do órgão ${toTitleCase(x.orgaoNome)}?`, { ok: "Anotar no órgão", cancelar: "Agora não" })) return;
+  anotarNoOrgao(x.orgaoId, { texto: `NF ${c.nf || "?"}${x.pregao && x.pregao !== "—" ? ` · ${x.pregao}` : ""} paga com ${dias} dias${venc > 0 ? ` (${venc} dias após o vencimento)` : ""}.`, motivos: ["atraso"] });
 }
 // Dias de atraso: >0 vencida; 0 em dia; null pago/sem vencimento
 export function cobAtraso(c) { if (!c.vencimento || c.status === "Pago") return null; const d = Math.floor((new Date(hojeIso() + "T00:00:00") - new Date(c.vencimento + "T00:00:00")) / 864e5); return d > 0 ? d : 0; }
@@ -68,7 +77,7 @@ export default {
         { key: "ultcob", label: "Últ. cobrança", sort: (c) => c.ultimaCobranca || "", render: (c) => { if (!c.ultimaCobranca) return `<span class="muted">Nunca</span>`; const d = Math.floor((new Date(hojeIso() + "T00:00:00") - new Date(c.ultimaCobranca + "T00:00:00")) / 864e5); return `${fmtD(c.ultimaCobranca)}<div class="muted" style="font-size:11px">${d === 0 ? "hoje" : d === 1 ? "há 1 dia" : `há ${d} dias`}${c.qtdCobrancas > 1 ? ` · ${c.qtdCobrancas}ª` : ""}</div>`; } },
         { key: "acoes", label: "", sort: false, width: "150px", render: (c) => acoes(...(podeEditar() ? [
           ...(c.status !== "Pago" ? [`<button class="icon-btn sm" data-act="email" data-id="${esc(c.id)}" title="Enviar e-mail de cobrança">${icon("mail")}</button>`, `<button class="icon-btn sm" data-act="pago" data-id="${esc(c.id)}" title="Marcar como pago" style="color:var(--green)">${icon("check")}</button>`] : []),
-          btnEditar(c.id), btnExcluir(c.id)] : [])) },
+          `<button class="icon-btn sm" data-act="orgao" data-id="${esc(c.id)}" title="Anotar no órgão (atraso de pagamento, dificuldade de contato…)">${icon("building")}</button>`, btnEditar(c.id), btnExcluir(c.id)] : [])) },
       ],
     });
     onAction(el, {
@@ -76,7 +85,8 @@ export default {
       relatorio: () => relatorioCobranca(todas().filter((c) => filtro ? c.status === filtro : c.status !== "Pago")),
       novo: () => abrirForm(), editar: (id) => abrirForm(store.find("cobrancas", id)),
       excluir: async (id) => { if (!await confirmar("Excluir esta cobrança?", { ok: "Excluir", perigo: true })) return; await store.remove("cobrancas", id); toast("Cobrança excluída."); },
-      pago: async (id) => { const c = store.find("cobrancas", id); if (!c || !await confirmar(`Confirmar recebimento de ${fmt(c.valor)}?`, { ok: "Recebido" })) return; await store.setItem("cobrancas", { ...c, status: "Pago", pagamento: hojeIso(), _atualizado: new Date().toISOString() }); toast("Pagamento registrado."); },
+      pago: async (id) => { const c = store.find("cobrancas", id); if (!c || !await confirmar(`Confirmar recebimento de ${fmt(c.valor)}?`, { ok: "Recebido" })) return; await store.setItem("cobrancas", { ...c, status: "Pago", pagamento: hojeIso(), _atualizado: new Date().toISOString() }); toast("Pagamento registrado."); oferecerAnotacaoAtraso({ ...c, pagamento: hojeIso() }); },
+      orgao: (id) => { const c = store.find("cobrancas", id); const x = cobCtx(c); if (!x.orgaoId) return toast("Esta cobrança não está ligada a um órgão cadastrado.", "aviso"); anotarNoOrgao(x.orgaoId, { texto: `NF ${c.nf || "?"}${x.pregao && x.pregao !== "—" ? ` · ${x.pregao}` : ""}: ` }); },
       email: (id) => enviarCobranca(store.find("cobrancas", id)),
       excel: () => exportarExcel(todas().map((c) => { const x = cobCtx(c); return { "Nº Empenho": x.avulsa ? `${x.empNumero !== "—" ? x.empNumero : ""} (avulsa)` : x.empNumero || "(removido)", Órgão: x.orgaoNome, Pregão: x.pregao, UASG: x.uasg, "Nº NF": c.nf || "", "Emissão NF": fmtD(c.emissao), Valor: c.valor || 0, Vencimento: fmtD(c.vencimento), "Dias Atraso": c.status === "Pago" ? 0 : cobAtraso(c) || 0, Status: c.status || "", "Última Cobrança": fmtD(c.ultimaCobranca), "Qtd. Cobranças": c.qtdCobrancas || 0, "Data Pagamento": fmtD(c.pagamento), Observações: c.obs || "" }; }), "Cobranças", "cobrancas_financeiras"),
     });
@@ -122,6 +132,7 @@ function abrirForm(c = null) {
       const item = { ...(c || {}), id: c?.id || newId(), empenhoId: avulsa ? "" : empenhoId, avulsa, avEmpenho: avulsa ? v.avEmpenho.trim() : "", avOrgao: avulsa ? v.avOrgao.trim() : "", avOrgaoId: avulsa ? v.avOrgaoId : "", avPregao: avulsa ? v.avPregao.trim() : "", avUasg: avulsa ? v.avUasg.trim() : "",
         nf: v.nf.trim(), emissao: v.emissao, valor, vencimento: v.vencimento, status: v.status, pagamento: v.status === "Pago" ? v.pagamento : "", obs: v.obs.trim(), _atualizado: new Date().toISOString() };
       await store.setItem("cobrancas", item); closeModal(); toast(c ? "Cobrança atualizada." : "Cobrança registrada.");
+      if (item.status === "Pago" && c?.status !== "Pago") oferecerAnotacaoAtraso(item);
     },
   });
 }

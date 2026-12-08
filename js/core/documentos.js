@@ -1,7 +1,7 @@
 // Documentos de habilitação: modelos padrão, cálculo de validade e situação (válido / vencendo / vencido / sem anexo).
 // Coleção "documentos": { id, nome, categoria, modelo, emissor, site, numero, emissao, validade, semValidade, avisoDias, ordem, obs,
 //   anexo: { url, nome, tipo, tamanho, path, versao, em, por }, versoes: [anexos anteriores + {validadeAntiga}], criadoEm, _atualizadoEm }
-import { hojeIso } from "./utils.js?v=20261208-130245";
+import { hojeIso } from "./utils.js?v=20261208-190842";
 
 export const CATEGORIAS = [
   ["juridica", "Jurídica"], ["fiscal", "Fiscal / trabalhista"], ["tecnica", "Técnica"], ["economica", "Econ.-financeira"], ["pessoas", "Pessoas / sócios"], ["outros", "Outros"],

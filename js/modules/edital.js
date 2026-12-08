@@ -1,27 +1,28 @@
 // Analisar edital (IA) — Etapa A: leitura do edital e dos anexos, sem gravar nada no banco.
 // Aba Resumo: 7 campos (órgão, nº, município/UF, validade, amostra, entrega, garantia) com base, documentação especial, observações.
 // Aba Itens: itens do portfólio encontrados, com página. A proposta (Etapa D) virá depois.
-import { analisarEdital, casarItens, extrairDeclaracoes, extrairHabilitacao, enviarDocsConcorrente, auditarConcorrente } from "../core/ia.js?v=20261208-130245";
-import { gerarPdfDeclaracoes, nomeArquivoDecl } from "../pdf/declaracoes.js?v=20261208-130245";
-import { iniciarBalanco, dadosBalancoIA, temBalanco } from "../core/balanco.js?v=20261208-130245";
-import { docsParaData, cruzarHabilitacao, resumoHabilitacao, categoriaDoTipo, catNome } from "../core/documentos.js?v=20261208-130245";
-import { abrirFormDocumento } from "./documentos.js?v=20261208-130245";
-import { EMPRESA } from "../core/pdf.js?v=20261208-130245";
-import { candidatosPara, nomeFamilia, historicoProduto } from "../core/casar.js?v=20261208-130245";
-import { iniciarPreco, piso, pedidoMinimoSemAjuste, custoVencido, getCfg, notaEncargo } from "../core/preco.js?v=20261208-130245";
-import { lanceDesempate } from "../core/resultados.js?v=20261208-130245";
-import { getRegras, iniciarRegras, getPrompts, iniciarPrompts } from "./parametros.js?v=20261208-130245";
-import { store } from "../core/store.js?v=20261208-130245";
-import { ssel } from "../core/ssel.js?v=20261208-130245";
-import { podeEditar, currentUser } from "../core/auth.js?v=20261208-130245";
-import { formModal, lerForm, campo, inputTxt, inputNum, inputData, select, linha, exportarExcel, exportarExcelFormatado, abrirExcel, salvarWorkbook, XL, UFS } from "../core/forms.js?v=20261208-130245";
-import { newId } from "../core/store.js?v=20261208-130245";
-import { navigate } from "../core/router.js?v=20261208-130245";
-import { opcoesOrgaos, TIPOS } from "./licitacoes.js?v=20261208-130245";
-import { toTitleCase, dataLocal, hojeIso, fmtDc } from "../core/utils.js?v=20261208-130245";
-import { toast, icon, tag, vazio, closeModal, confirmar } from "../core/ui.js?v=20261208-130245";
-import { esc, fmt, fmtNum, fmtD, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261208-130245";
-import { copiarTexto } from "../core/regua.js?v=20261208-130245";
+import { analisarEdital, casarItens, extrairDeclaracoes, extrairHabilitacao, enviarDocsConcorrente, auditarConcorrente } from "../core/ia.js?v=20261208-190842";
+import { gerarPdfDeclaracoes, nomeArquivoDecl } from "../pdf/declaracoes.js?v=20261208-190842";
+import { iniciarBalanco, dadosBalancoIA, temBalanco } from "../core/balanco.js?v=20261208-190842";
+import { docsParaData, cruzarHabilitacao, resumoHabilitacao, categoriaDoTipo, catNome } from "../core/documentos.js?v=20261208-190842";
+import { abrirFormDocumento } from "./documentos.js?v=20261208-190842";
+import { EMPRESA } from "../core/pdf.js?v=20261208-190842";
+import { candidatosPara, nomeFamilia, historicoProduto } from "../core/casar.js?v=20261208-190842";
+import { iniciarPreco, piso, pedidoMinimoSemAjuste, custoVencido, getCfg, notaEncargo } from "../core/preco.js?v=20261208-190842";
+import { lanceDesempate } from "../core/resultados.js?v=20261208-190842";
+import { getRegras, iniciarRegras, getPrompts, iniciarPrompts } from "./parametros.js?v=20261208-190842";
+import { store } from "../core/store.js?v=20261208-190842";
+import { ssel } from "../core/ssel.js?v=20261208-190842";
+import { podeEditar, currentUser } from "../core/auth.js?v=20261208-190842";
+import { formModal, lerForm, campo, inputTxt, inputNum, inputData, select, linha, exportarExcel, exportarExcelFormatado, abrirExcel, salvarWorkbook, XL, UFS } from "../core/forms.js?v=20261208-190842";
+import { newId } from "../core/store.js?v=20261208-190842";
+import { navigate } from "../core/router.js?v=20261208-190842";
+import { opcoesOrgaos, TIPOS } from "./licitacoes.js?v=20261208-190842";
+import { toTitleCase, dataLocal, hojeIso, fmtDc } from "../core/utils.js?v=20261208-190842";
+import { toast, icon, tag, vazio, closeModal, confirmar } from "../core/ui.js?v=20261208-190842";
+import { esc, fmt, fmtNum, fmtD, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261208-190842";
+import { faixaOrgao, relacaoDe } from "../core/orgao-relacao.js?v=20261208-190842";
+import { copiarTexto } from "../core/regua.js?v=20261208-190842";
 
 let ultima = null, arquivos = [], ocupado = false, aba = "edital", modelo = "claude-haiku-5-5";
 const MODELOS = [["claude-haiku-5-5", "Haiku — econômico (padrão)"], ["claude-sonnet-5-5", "Sonnet — mais preciso (~3× o custo)"]];
@@ -266,9 +267,11 @@ function abaEdital(r, L) {
   const entrega = `${L.entrega || "—"}${L.multiplosEnderecos ? " — múltiplos endereços" : ""}${L.entregaDetalhe ? ` (${L.entregaDetalhe})` : ""}`;
   const extras = [L.criterioJulgamento ? `Julgamento: ${L.criterioJulgamento}` : "", L.srp === true ? "Registro de preços" : L.srp === false ? "Não é registro de preços" : "", L.valorEstimado ? `Valor estimado: ${L.valorEstimado}` : ""].filter(Boolean);
   const hab = blocoHabilitacao(L);
-  return `${hab}
+  const orgaoRel = acharOrgao(L);
+  const faixa = orgaoRel ? faixaOrgao(orgaoRel) : "";
+  return `${faixa}${hab}
     <div class="card" style="margin-bottom:16px"><div class="card-head"><h2>Resumo</h2>${extras.length ? `<span class="muted" style="font-size:12.5px">${esc(extras.join(" · "))}</span>` : ""}</div><div class="card-body flush"><div class="table-wrap"><table><thead><tr><th>Campo</th><th>Resposta</th><th>Base no edital</th></tr></thead><tbody>
-      ${linha("Órgão", `${L.orgao || "—"}${L.uasg && !NAO_LOC.test(L.uasg) ? ` (UASG ${L.uasg})` : ""}${cnpjDigitos(L.cnpj) ? ` · CNPJ ${cnpjFormatado(L.cnpj)}` : ""}`)}
+      ${linha("Órgão", `${L.orgao || "—"}${L.uasg && !NAO_LOC.test(L.uasg) ? ` (UASG ${L.uasg})` : ""}${cnpjDigitos(L.cnpj) ? ` · CNPJ ${cnpjFormatado(L.cnpj)}` : ""}`, orgaoRel ? (relacaoDe(orgaoRel).nivel === "normal" ? "Órgão cadastrado, sem ressalvas" : "") : "Órgão ainda não cadastrado — será criado ao criar a licitação").replace("</td></tr>", `${orgaoRel && podeEditar() ? ` <button type="button" class="btn btn-ghost btn-sm" data-org-anotar="${esc(orgaoRel.id)}" title="Classificar o órgão (atenção / evitar), marcar motivos e anotar no histórico interno">Classificar órgão</button>` : ""}</td></tr>`)}
       ${portalDe(L) ? linha("Portal da disputa", portalDe(L)) : ""}
       ${contatosIA(L).length ? linha("Contatos", contatosIA(L).map((c) => [c.nome, c.cargo, c.email, c.telefone].filter(Boolean).join(" · ")).join("; ")) : ""}
       ${linha("Nº do pregão / dispensa", `${modalidadeCurta(L.modalidade)} ${numeroCurto(L.numero) || ""}`)}
@@ -401,6 +404,7 @@ function novaLicitacao(el) {
     async onSalvar(form) {
       const v = lerForm(form); if (!v.numero.trim()) throw new Error("Informe o número da licitação.");
       const criarNovo = orgaoEx && !form.querySelector("#org-novo")?.hidden;
+      if (orgaoEx && !criarNovo && relacaoDe(orgaoEx).nivel === "evitar" && !await confirmar(`O órgão ${toTitleCase(orgaoEx.nome)} está marcado como EVITAR (${relacaoDe(orgaoEx).textos.join("; ") || "sem motivo informado"}). Criar a licitação e a proposta mesmo assim?`, { ok: "Criar mesmo assim", perigo: true })) throw new Error("Criação cancelada.");
       let orgaoId = criarNovo ? "" : (orgaoEx && !form.querySelector("#org-trocar")?.hidden && orgSel?.value) ? orgSel.value : (v.orgaoId || orgSel?.value || "");
       if (orgaoEx && orgaoId === orgaoEx.id && !form.querySelector("#org-renomear")?.hidden) { const novo = (v.orgaoNomeNovo || "").trim(); if (novo && novo !== orgaoEx.nome) { await store.setItem("orgaos", { ...store.find("orgaos", orgaoEx.id), nome: novo }); toast(`Órgão renomeado para "${novo}".`); } }
       if (!orgaoId) { if (!v.orgaoNome?.trim()) throw new Error("Informe o nome do órgão ou escolha um existente.");
@@ -564,7 +568,7 @@ function ligarHab(el) {
     if (act === "hab-reconferir") { mostrar(el); toast("Cruzamento refeito com o cadastro atual."); return; }
     if (act === "hab-cadastrar") { const x = r.habilitacao[+b.dataset.i]; if (!x) return; abrirFormDocumento(null, { modelo: x.modelo && x.modelo !== "outro" ? x.modelo : "", nome: x.nome, categoria: categoriaDoTipo(x.tipo), obs: `Exigido no ${numeroCurto(r.resumo?.numero) || "edital"} — ${x.referencia || ""}${x.condicao ? ` · ${x.condicao}` : ""}` }); return; }
     if (act === "hab-kit") { const linhas = cruzarHabilitacao(r.habilitacao, store.get("documentos"), ""); const ids = []; linhas.forEach((l) => l.docs.forEach((d) => { if (d.anexo?.url && !ids.includes(d.id)) ids.push(d.id); })); if (!ids.length) return toast("Nenhum documento exigido tem anexo cadastrado.", "aviso");
-      const { gerarKitIds } = await import("./documentos.js?v=20261208-130245"); gerarKitIds("pdf", ids, `kit do ${numeroCurto(r.resumo?.numero) || "edital"}`); return; }
+      const { gerarKitIds } = await import("./documentos.js?v=20261208-190842"); gerarKitIds("pdf", ids, `kit do ${numeroCurto(r.resumo?.numero) || "edital"}`); return; }
   });
 }
 // ---------- Recurso: auditoria dos documentos do concorrente + peças ----------

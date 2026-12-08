@@ -538,3 +538,25 @@ tr.doc-vencido td { background: var(--red-bg); }
 tr.arrastando td { opacity: .5; } tr.drop-alvo td { box-shadow: inset 0 2px 0 var(--rlux-red); }
 .doc-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .doc-toolbar .search input { width: 100%; }
+
+/* ---------- Relacionamento com o órgão (classificação / alerta) ---------- */
+.org-faixa { display: flex; gap: 12px; align-items: flex-start; border-radius: var(--radius-sm); padding: 10px 14px; border: 1px solid; margin-bottom: 12px; }
+.org-faixa.atencao { background: var(--amber-soft); border-color: #e6c25a; color: #4a3200; }
+.org-faixa.evitar { background: var(--red-bg); border-color: #efb2ac; color: #5a1b15; }
+.org-faixa .ic { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+.org-faixa-t { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.org-faixa-m { font-size: 13px; margin-top: 3px; }
+.org-faixa-n { font-size: 12px; margin-top: 5px; opacity: .85; }
+.org-faixa-n em { font-style: normal; font-weight: 600; }
+.org-faixa .btn { flex: none; color: inherit; border-color: currentColor; opacity: .85; }
+.org-mark { display: inline-block; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid var(--amber); margin-right: 6px; vertical-align: -1px; }
+.org-mark.evitar { border-bottom-color: var(--red); }
+.org-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.org-chip { font-weight: 500; padding: 5px 11px; }
+.org-chip.active { background: var(--amber-soft); border-color: #e6c25a; color: var(--amber-txt); font-weight: 600; }
+.org-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.org-stat { background: var(--tint); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; min-width: 0; }
+.org-stat .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.org-stat .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+.org-stat .v.bad { color: var(--red); }
+@media (max-width: 900px) { .org-stats { grid-template-columns: repeat(2, 1fr); } }

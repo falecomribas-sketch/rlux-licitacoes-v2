@@ -1,33 +1,35 @@
 // Ponto de entrada: login -> store -> navegação -> módulos.
-import { onAuth, login, logout, esqueciSenha } from "./core/auth.js?v=20261208-130245";
-import { store } from "./core/store.js?v=20261208-130245";
-import { registerModule, buildNav, startRouter } from "./core/router.js?v=20261208-130245";
-import { icon, toast } from "./core/ui.js?v=20261208-130245";
-import { $ } from "./core/utils.js?v=20261208-130245";
-import { iniciarVerificacaoDeVersao } from "./core/version.js?v=20261208-130245";
+import { onAuth, login, logout, esqueciSenha } from "./core/auth.js?v=20261208-190842";
+import { store } from "./core/store.js?v=20261208-190842";
+import { registerModule, buildNav, startRouter } from "./core/router.js?v=20261208-190842";
+import { icon, toast } from "./core/ui.js?v=20261208-190842";
+import { $ } from "./core/utils.js?v=20261208-190842";
+import { iniciarVerificacaoDeVersao } from "./core/version.js?v=20261208-190842";
+import { ligarAnotarOrgao } from "./core/orgao-relacao.js?v=20261208-190842";
+ligarAnotarOrgao(document.body); // botões "Ver / anotar" das faixas de órgão, em qualquer tela ou modal
 
-import dashboard from "./modules/dashboard.js?v=20261208-130245";
-import categorias from "./modules/categorias.js?v=20261208-130245";
-import produtos from "./modules/produtos.js?v=20261208-130245";
-import portais from "./modules/portais.js?v=20261208-130245";
-import orgaos from "./modules/orgaos.js?v=20261208-130245";
-import documentos from "./modules/documentos.js?v=20261208-130245";
-import usuarios from "./modules/usuarios.js?v=20261208-130245";
-import licitacoes from "./modules/licitacoes.js?v=20261208-130245";
-import edital from "./modules/edital.js?v=20261208-130245";
-import propostas from "./modules/propostas.js?v=20261208-130245";
-import resultados from "./modules/resultados.js?v=20261208-130245";
-import concorrentes from "./modules/concorrentes.js?v=20261208-130245";
-import atas from "./modules/atas.js?v=20261208-130245";
-import adesoes from "./modules/adesoes.js?v=20261208-130245";
-import empenhos from "./modules/empenhos.js?v=20261208-130245";
-import exequibilidade from "./modules/exequibilidade.js?v=20261208-130245";
-import reequilibrio from "./modules/reequilibrio.js?v=20261208-130245";
-import cobrancas from "./modules/cobrancas.js?v=20261208-130245";
-import crm from "./modules/crm.js?v=20261208-130245";
-import reguas from "./modules/reguas.js?v=20261208-130245";
-import relatorios from "./modules/relatorios.js?v=20261208-130245";
-import parametros from "./modules/parametros.js?v=20261208-130245";
+import dashboard from "./modules/dashboard.js?v=20261208-190842";
+import categorias from "./modules/categorias.js?v=20261208-190842";
+import produtos from "./modules/produtos.js?v=20261208-190842";
+import portais from "./modules/portais.js?v=20261208-190842";
+import orgaos from "./modules/orgaos.js?v=20261208-190842";
+import documentos from "./modules/documentos.js?v=20261208-190842";
+import usuarios from "./modules/usuarios.js?v=20261208-190842";
+import licitacoes from "./modules/licitacoes.js?v=20261208-190842";
+import edital from "./modules/edital.js?v=20261208-190842";
+import propostas from "./modules/propostas.js?v=20261208-190842";
+import resultados from "./modules/resultados.js?v=20261208-190842";
+import concorrentes from "./modules/concorrentes.js?v=20261208-190842";
+import atas from "./modules/atas.js?v=20261208-190842";
+import adesoes from "./modules/adesoes.js?v=20261208-190842";
+import empenhos from "./modules/empenhos.js?v=20261208-190842";
+import exequibilidade from "./modules/exequibilidade.js?v=20261208-190842";
+import reequilibrio from "./modules/reequilibrio.js?v=20261208-190842";
+import cobrancas from "./modules/cobrancas.js?v=20261208-190842";
+import crm from "./modules/crm.js?v=20261208-190842";
+import reguas from "./modules/reguas.js?v=20261208-190842";
+import relatorios from "./modules/relatorios.js?v=20261208-190842";
+import parametros from "./modules/parametros.js?v=20261208-190842";
 
 // Ordem define a ordem do menu
 registerModule(dashboard);

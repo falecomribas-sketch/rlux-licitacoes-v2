@@ -1,21 +1,22 @@
 // Propostas. Campos: id, num, licitacaoId, status, criadoEm, itens[], espelhoDeAtaId?, geracao?
 // item: { num, produtoId, nome, codigo, marca, qtd, custo, preco, total }
-import { store, newId } from "../core/store.js?v=20261208-130245";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-130245";
-import { formModal, lerForm, campo, select, linha, exportarExcel } from "../core/forms.js?v=20261208-130245";
-import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261208-130245";
-import { esc, h, raw, fmt, fmtD, fmtNum, toTitleCase, diasAte, hojeIso } from "../core/utils.js?v=20261208-130245";
-import { podeEditar } from "../core/auth.js?v=20261208-130245";
-import { getLicit, getOrgao, getPortal, getCat, propTotal, propEmpenhado, propMargem, isEspelho, ataDaProposta, STATUS_CLASS, STATUS_VENCIDO, statusExibido, propostaRenovada } from "../core/domain.js?v=20261208-130245";
-import { ssel } from "../core/ssel.js?v=20261208-130245";
-import { opcoesOrgaos } from "./licitacoes.js?v=20261208-130245";
-import { gerarPdfProposta } from "../pdf/proposta.js?v=20261208-130245";
-import { iniciarPreco, piso, getCfg, lucroLiquido, lucroLiquidoPedido, freteEstimado, encargoUF, notaEncargo, encargoPct } from "../core/preco.js?v=20261208-130245";
-import { lerResultadosEffecti, resumoItem, classificarPerda, CLASSE_ROTULO, lanceDesempate } from "../core/resultados.js?v=20261208-130245";
-import { abrirAnaliseDaProposta, analiseDaProposta } from "./edital.js?v=20261208-130245";
-import { gerarPdfDeclaracoes } from "../pdf/declaracoes.js?v=20261208-130245";
-import { dataLocal } from "../core/utils.js?v=20261208-130245";
-import { comEntradas, entrada } from "../core/historico.js?v=20261208-130245";
+import { store, newId } from "../core/store.js?v=20261208-190842";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-190842";
+import { formModal, lerForm, campo, select, linha, exportarExcel } from "../core/forms.js?v=20261208-190842";
+import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261208-190842";
+import { registrarNoOrgao, faixaOrgao } from "../core/orgao-relacao.js?v=20261208-190842";
+import { esc, h, raw, fmt, fmtD, fmtNum, toTitleCase, diasAte, hojeIso } from "../core/utils.js?v=20261208-190842";
+import { podeEditar } from "../core/auth.js?v=20261208-190842";
+import { getLicit, getOrgao, getPortal, getCat, propTotal, propEmpenhado, propMargem, isEspelho, ataDaProposta, STATUS_CLASS, STATUS_VENCIDO, statusExibido, propostaRenovada } from "../core/domain.js?v=20261208-190842";
+import { ssel } from "../core/ssel.js?v=20261208-190842";
+import { opcoesOrgaos } from "./licitacoes.js?v=20261208-190842";
+import { gerarPdfProposta } from "../pdf/proposta.js?v=20261208-190842";
+import { iniciarPreco, piso, getCfg, lucroLiquido, lucroLiquidoPedido, freteEstimado, encargoUF, notaEncargo, encargoPct } from "../core/preco.js?v=20261208-190842";
+import { lerResultadosEffecti, resumoItem, classificarPerda, CLASSE_ROTULO, lanceDesempate } from "../core/resultados.js?v=20261208-190842";
+import { abrirAnaliseDaProposta, analiseDaProposta } from "./edital.js?v=20261208-190842";
+import { gerarPdfDeclaracoes } from "../pdf/declaracoes.js?v=20261208-190842";
+import { dataLocal } from "../core/utils.js?v=20261208-190842";
+import { comEntradas, entrada } from "../core/historico.js?v=20261208-190842";
 
 export const STATUS = ["Em Andamento", "Ag. Solic. Docs", "Enviei Docs", "Faturado Parcial", "Faturado Total", "Vencida", "Perdida"];
 let unsub = null;
@@ -187,7 +188,8 @@ function abrirForm(p = null) {
     titulo: p ? `Editar proposta #${p.num || ""}` : "Nova proposta", largura: "xl",
     extra: p ? `<button type="button" class="btn btn-ghost" data-pdf>${icon("print")} PDF</button><button type="button" class="btn btn-ghost" data-decl title="Declarações exigidas no edital (da análise que originou esta proposta)">${icon("doc")} Declarações</button>` : "",
     corpo:
-      linha(`<div class="field"><span>Órgão</span><div id="org-ssel"></div></div>`, `<div class="field"><span>Pregão / licitação</span><div id="lic-ssel"></div></div>`, campo("Status", select("status", STATUS, p?.status || "Em Andamento")))
+      (lOld?.orgaoId ? faixaOrgao(getOrgao(lOld.orgaoId), { semBotao: true }) : "")
+      + linha(`<div class="field"><span>Órgão</span><div id="org-ssel"></div></div>`, `<div class="field"><span>Pregão / licitação</span><div id="lic-ssel"></div></div>`, campo("Status", select("status", STATUS, p?.status || "Em Andamento")))
       + `<div id="lic-info" class="info-box" hidden></div>
          <div id="aviso-custos" class="info-box" style="border-color:var(--amber);grid-template-columns:1fr auto;align-items:center" hidden></div>
          <div class="form-section"><span>Itens</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-ghost btn-sm" data-ordenar title="Reordenar os itens pelo número">${icon("sort")} Ordenar por nº</button><button type="button" class="btn btn-ghost btn-sm" data-add>${icon("plus")} Item</button></span></div>
@@ -447,6 +449,7 @@ function desclassificarItens(p) {
       const novo = { ...atual, itens: itensRest, status: itensRest.length ? atual.status : "Perdida", resultadoDisputa: rdNovo, convocacoes: convs, desclassificacoes: [...regs, registro], historico: comEntradas(atual, [entrada(`Desclassificados após a disputa: itens ${[...nums].join(", ")} — ${motivo}${assumiu ? ` (assumiu: ${assumiu})` : ""}`, "sistema")]) };
       await store.setItem("propostas", novo); closeModal();
       toast(`${nums.size} item(ns) marcado(s) como desclassificado(s)${itensRest.length ? "" : " · proposta sem itens: status Perdida"}. Nos painéis contam como "Desclassificado".`, "ok", 7000);
+      if (o?.id) registrarNoOrgao(o.id, `Desclassificação na proposta #${atual.num || ""} (${l.numero || "?"}), itens ${[...nums].join(", ")}: ${motivo}${assumiu ? ` — assumiu: ${assumiu}` : ""}.`, ["penalizou"]).catch(console.error);
     },
   });
 }
