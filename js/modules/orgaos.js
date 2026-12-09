@@ -1,13 +1,13 @@
 // Órgãos públicos. Campos: id, uasg, nome, cnpj, municipio, estado, contatos[{nome,cargo,email,telefone}]
-import { store, newId } from "../core/store.js?v=20261208-190842";
-import { dataTable, acoes, btnEditar, btnExcluir, btnVer, onAction } from "../core/table.js?v=20261208-190842";
-import { formModal, lerForm, campo, inputTxt, select, linha, exportarExcel, UFS, mascaraCnpj } from "../core/forms.js?v=20261208-190842";
-import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261208-190842";
-import { esc, h, raw, toTitleCase, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261208-190842";
-import { podeEditar } from "../core/auth.js?v=20261208-190842";
-import { getPortal, PAPEIS, papelNome, deduzirPapel, PAPEL_CLASS } from "../core/domain.js?v=20261208-190842";
-import { popover } from "../core/popover.js?v=20261208-190842";
-import { blocoRelacao, ligarRelacao, lerRelacaoForm, relacaoDe, marcadorOrgao, NIVEL_TAG, nivelNome, faixaOrgao, anotarNoOrgao } from "../core/orgao-relacao.js?v=20261208-190842";
+import { store, newId } from "../core/store.js?v=20261209-115026";
+import { dataTable, acoes, btnEditar, btnExcluir, btnVer, onAction } from "../core/table.js?v=20261209-115026";
+import { formModal, lerForm, campo, inputTxt, select, linha, exportarExcel, UFS, mascaraCnpj } from "../core/forms.js?v=20261209-115026";
+import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261209-115026";
+import { esc, h, raw, toTitleCase, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261209-115026";
+import { podeEditar } from "../core/auth.js?v=20261209-115026";
+import { getPortal, PAPEIS, papelNome, deduzirPapel, PAPEL_CLASS } from "../core/domain.js?v=20261209-115026";
+import { popover } from "../core/popover.js?v=20261209-115026";
+import { blocoRelacao, ligarRelacao, lerRelacaoForm, relacaoDe, marcadorOrgao, NIVEL_TAG, nivelNome, faixaOrgao, anotarNoOrgao } from "../core/orgao-relacao.js?v=20261209-115026";
 
 const REGIAO = {
   PR: "Sul", SC: "Sul", RS: "Sul", SP: "Sudeste", RJ: "Sudeste", MG: "Sudeste", ES: "Sudeste",

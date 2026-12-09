@@ -1,12 +1,12 @@
 // Relacionamento com o órgão: classificação (normal / atenção / evitar), motivos, histórico interno e indicadores
 // calculados dos dados que já existem (cobranças pagas, propostas, desclassificações).
 // Gravado no próprio órgão: o.relacao = { classif, motivos: [] }, o.historico = [...] (mesmo formato de historico.js).
-import { store } from "./store.js?v=20261208-190842";
-import { esc, fmtD, toTitleCase } from "./utils.js?v=20261208-190842";
-import { getLicit, getProp, isVencido } from "./domain.js?v=20261208-190842";
-import { formModal, lerForm, campo, select, linha } from "./forms.js?v=20261208-190842";
-import { toast, closeModal, icon } from "./ui.js?v=20261208-190842";
-import { entradasDe, comEntradas, entrada, blocoHistorico, ligarHistorico } from "./historico.js?v=20261208-190842";
+import { store } from "./store.js?v=20261209-115026";
+import { esc, fmtD, toTitleCase } from "./utils.js?v=20261209-115026";
+import { getLicit, getProp, isVencido } from "./domain.js?v=20261209-115026";
+import { formModal, lerForm, campo, select, linha } from "./forms.js?v=20261209-115026";
+import { toast, closeModal, icon } from "./ui.js?v=20261209-115026";
+import { entradasDe, comEntradas, entrada, blocoHistorico, ligarHistorico } from "./historico.js?v=20261209-115026";
 
 export const CLASSIF = [["normal", "Normal"], ["atencao", "Atenção"], ["evitar", "Evitar"]];
 export const MOTIVOS = [["atraso", "Paga com atraso"], ["fracionado", "Entrega muito fracionada"], ["penalizou", "Já nos penalizou"], ["marca", "Cria caso na troca de marca"], ["amostra", "Exige amostra / laudo além do edital"], ["comunicacao", "Comunicação difícil"]];
@@ -20,26 +20,38 @@ function orgaoDaCobranca(c) {
   if (e.adesaoId) { const a = store.find("adesoes", e.adesaoId); return a?.orgaoId || ""; }
   const p = getProp(e.propostaId); return p ? (getLicit(p.licitacaoId).orgaoId || "") : "";
 }
+// Agregados por órgão calculados numa única passagem e guardados até a próxima alteração de dados
+// (as listas chamam relacaoDe() por linha e por ordenação — sem cache, cada linha varria todas as cobranças e propostas).
+let agg = null;
+function agregados() {
+  if (agg) return agg; agg = new Map();
+  const de = (id) => { if (!agg.has(id)) agg.set(id, { dias: [], props: [], pen: [] }); return agg.get(id); };
+  store.get("cobrancas").forEach((c) => { if (c.status !== "Pago" || !c.pagamento || !c.emissao) return; const oid = orgaoDaCobranca(c); if (!oid) return;
+    const d = Math.round((new Date(c.pagamento + "T00:00:00") - new Date(c.emissao + "T00:00:00")) / 864e5); if (d >= 0 && d < 1000) de(oid).dias.push(d); });
+  const licOrg = new Map(store.get("licitacoes").map((l) => [l.id, l.orgaoId]));
+  store.get("propostas").forEach((p) => { if (p.espelhoDeAtaId) return; const oid = licOrg.get(p.licitacaoId); if (!oid) return; const a = de(oid); a.props.push(p); (p.desclassificacoes || []).forEach((d) => a.pen.push({ ...d, prop: p })); });
+  return agg;
+}
+try { store.on("*", () => { agg = null; }); } catch { /* fora do app (testes) */ }
+export const invalidarRelacao = () => { agg = null; };
+
 // Prazo médio entre a emissão da NF e o pagamento, nas cobranças pagas do órgão
 export function prazoMedioPagamento(orgaoId) {
-  const dias = store.get("cobrancas").filter((c) => c.status === "Pago" && c.pagamento && c.emissao && orgaoDaCobranca(c) === orgaoId)
-    .map((c) => Math.round((new Date(c.pagamento + "T00:00:00") - new Date(c.emissao + "T00:00:00")) / 864e5)).filter((d) => d >= 0 && d < 1000);
+  const dias = agregados().get(orgaoId)?.dias || [];
   return { n: dias.length, dias: dias.length ? Math.round(dias.reduce((s, d) => s + d, 0) / dias.length) : null, max: dias.length ? Math.max(...dias) : null };
 }
 export function indicadores(orgaoId) {
-  const lics = store.get("licitacoes").filter((l) => l.orgaoId === orgaoId); const licIds = new Set(lics.map((l) => l.id));
-  const props = store.get("propostas").filter((p) => licIds.has(p.licitacaoId) && !p.espelhoDeAtaId);
+  const a = agregados().get(orgaoId) || { props: [], pen: [] }; const props = a.props;
   const vencidas = props.filter(isVencido).length;
-  const penal = props.flatMap((p) => (p.desclassificacoes || []).map((d) => ({ ...d, prop: p })));
-  const ult = props.map((p) => ({ p, l: getLicit(p.licitacaoId) })).sort((a, b) => String(b.l.data || "").localeCompare(String(a.l.data || "")))[0] || null;
-  return { prazo: prazoMedioPagamento(orgaoId), propostas: { n: props.length, vencidas, pct: props.length ? Math.round(vencidas / props.length * 100) : null }, penalidades: penal, ultimo: ult ? { numero: ult.l.numero || "", tipo: ult.l.tipo || "", data: ult.l.data || "", status: ult.p.status || "" } : null };
+  const ult = props.map((p) => ({ p, l: getLicit(p.licitacaoId) })).sort((x, y) => String(y.l.data || "").localeCompare(String(x.l.data || "")))[0] || null;
+  return { prazo: prazoMedioPagamento(orgaoId), propostas: { n: props.length, vencidas, pct: props.length ? Math.round(vencidas / props.length * 100) : null }, penalidades: a.pen, ultimo: ult ? { numero: ult.l.numero || "", tipo: ult.l.tipo || "", data: ult.l.data || "", status: ult.p.status || "" } : null };
 }
 // Situação consolidada: classificação gravada + motivos marcados + motivos automáticos
 export function relacaoDe(o) {
   if (!o || !o.id) return { classif: "normal", motivos: [], auto: {}, nivel: "normal", ultima: null, textos: [] };
   const r = o.relacao || {}; const motivos = new Set(r.motivos || []); const auto = {};
   const pz = prazoMedioPagamento(o.id); if (pz.dias != null && pz.dias > LIMITE_ATRASO) { motivos.add("atraso"); auto.atraso = pz; }
-  const pen = indicadores(o.id).penalidades; if (pen.length) { motivos.add("penalizou"); auto.penalizou = pen.length; }
+  const pen = agregados().get(o.id)?.pen || []; if (pen.length) { motivos.add("penalizou"); auto.penalizou = pen.length; }
   const classif = r.classif || "normal";
   const nivel = classif === "evitar" ? "evitar" : classif === "atencao" || motivos.size ? "atencao" : "normal";
   const textos = [...motivos].map((k) => k === "atraso" && auto.atraso ? `Paga com atraso (média de ${auto.atraso.dias} dias em ${auto.atraso.n} NF${auto.atraso.n > 1 ? "s" : ""})` : k === "penalizou" && auto.penalizou ? `Já nos penalizou (${auto.penalizou} desclassificação/penalidade registrada${auto.penalizou > 1 ? "s" : ""})` : motivoNome(k));

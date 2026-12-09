@@ -1,18 +1,18 @@
 // Empenhos. Campos: id, propostaId | adesaoId, numero, data, valorRecebido (valor do empenho),
 // itensRecebidos[] (qtd por item, na ordem dos itens da proposta/adesão), arqData
-import { store, newId } from "../core/store.js?v=20261208-190842";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261208-190842";
-import { formModal, lerForm, campo, inputTxt, inputData, linha, exportarExcel } from "../core/forms.js?v=20261208-190842";
-import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261208-190842";
-import { anotarNoOrgao } from "../core/orgao-relacao.js?v=20261208-190842";
-import { esc, fmt, fmtD, fmtNum, toTitleCase } from "../core/utils.js?v=20261208-190842";
-import { podeEditar } from "../core/auth.js?v=20261208-190842";
-import { getLicit, getOrgao, getProp, getPortal, getAta, propTotal, deduzirPapel, papelNome } from "../core/domain.js?v=20261208-190842";
-import { ssel } from "../core/ssel.js?v=20261208-190842";
-import { opcoesOrgaos } from "./licitacoes.js?v=20261208-190842";
-import { opcoesPropostas } from "./atas.js?v=20261208-190842";
-import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261208-190842";
-import { gerarPdfEmpenho } from "../pdf/empenho.js?v=20261208-190842";
+import { store, newId } from "../core/store.js?v=20261209-115026";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261209-115026";
+import { formModal, lerForm, campo, inputTxt, inputData, linha, exportarExcel } from "../core/forms.js?v=20261209-115026";
+import { toast, confirmar, closeModal, icon, tag } from "../core/ui.js?v=20261209-115026";
+import { anotarNoOrgao } from "../core/orgao-relacao.js?v=20261209-115026";
+import { esc, fmt, fmtD, fmtNum, toTitleCase } from "../core/utils.js?v=20261209-115026";
+import { podeEditar } from "../core/auth.js?v=20261209-115026";
+import { getLicit, getOrgao, getProp, getPortal, getAta, propTotal, deduzirPapel, papelNome } from "../core/domain.js?v=20261209-115026";
+import { ssel } from "../core/ssel.js?v=20261209-115026";
+import { opcoesOrgaos } from "./licitacoes.js?v=20261209-115026";
+import { opcoesPropostas } from "./atas.js?v=20261209-115026";
+import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261209-115026";
+import { gerarPdfEmpenho } from "../pdf/empenho.js?v=20261209-115026";
 
 let unsub = null, periodo = "mes";
 

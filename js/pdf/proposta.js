@@ -1,9 +1,9 @@
 // PDF da proposta comercial — portado do legado (gerarPDF), mesmo layout.
-import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL, TINTA, LINHA } from "../core/pdf.js?v=20261208-190842";
-import { store } from "../core/store.js?v=20261208-190842";
-import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20261208-190842";
-import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261208-190842";
-import { toast } from "../core/ui.js?v=20261208-190842";
+import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL, TINTA, LINHA } from "../core/pdf.js?v=20261209-115026";
+import { store } from "../core/store.js?v=20261209-115026";
+import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20261209-115026";
+import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20261209-115026";
+import { toast } from "../core/ui.js?v=20261209-115026";
 
 function numPorExtenso(n) {
   const u = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
