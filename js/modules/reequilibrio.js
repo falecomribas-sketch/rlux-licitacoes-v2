@@ -1,21 +1,21 @@
 // Reequilíbrio econômico-financeiro. Novo preço = preço de venda × (1 + variação do custo).
 // "Aplicar na ATA" atualiza os preços da proposta vinculada (guardando o histórico).
-import { store, newId } from "../core/store.js?v=20261209-115026";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261209-115026";
-import { formModal, lerForm, campo, inputTxt, inputData, select, textarea, linha, exportarExcel } from "../core/forms.js?v=20261209-115026";
-import { toast, confirmar, closeModal, icon, tag, openModal } from "../core/ui.js?v=20261209-115026";
-import { esc, fmt, fmtD, fmtNum, toTitleCase, hojeIso, contem } from "../core/utils.js?v=20261209-115026";
-import { podeEditar } from "../core/auth.js?v=20261209-115026";
-import { itensEmRisco, diasAguardando, reequilibriosSemRetorno, diagnosticoRisco } from "../core/risco.js?v=20261209-115026";
-import { registrarEnvio, enviosDe, abrirClienteEmail, copiarTextoFormatado, iniciarRegua, onRegua } from "../core/regua.js?v=20261209-115026";
-import { blocoHistorico, ligarHistorico, comEntradas, entrada, ultimaEntrada, diasDesdeUltima } from "../core/historico.js?v=20261209-115026";
-import { EMPRESA } from "../core/pdf.js?v=20261209-115026";
-import { dataLocal } from "../core/utils.js?v=20261209-115026";
-import { getCfg, encargoUF } from "../core/preco.js?v=20261209-115026";
-import { getLicit, getOrgao, getProp, getAta, propTotal, deduzirPapel, papelNome } from "../core/domain.js?v=20261209-115026";
-import { ssel } from "../core/ssel.js?v=20261209-115026";
-import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones } from "../core/files.js?v=20261209-115026";
-import { gerarPdfReequilibrio } from "../pdf/reequilibrio.js?v=20261209-115026";
+import { store, newId } from "../core/store.js?v=20261219-130020";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20261219-130020";
+import { formModal, lerForm, campo, inputTxt, inputData, select, textarea, linha, exportarExcel } from "../core/forms.js?v=20261219-130020";
+import { toast, confirmar, closeModal, icon, tag, openModal } from "../core/ui.js?v=20261219-130020";
+import { esc, fmt, fmtD, fmtNum, toTitleCase, hojeIso, contem } from "../core/utils.js?v=20261219-130020";
+import { podeEditar } from "../core/auth.js?v=20261219-130020";
+import { itensEmRisco, diasAguardando, reequilibriosSemRetorno, diagnosticoRisco } from "../core/risco.js?v=20261219-130020";
+import { registrarEnvio, enviosDe, abrirClienteEmail, copiarTextoFormatado, iniciarRegua, onRegua } from "../core/regua.js?v=20261219-130020";
+import { blocoHistorico, ligarHistorico, comEntradas, entrada, ultimaEntrada, diasDesdeUltima } from "../core/historico.js?v=20261219-130020";
+import { EMPRESA } from "../core/pdf.js?v=20261219-130020";
+import { dataLocal } from "../core/utils.js?v=20261219-130020";
+import { getCfg, encargoUF } from "../core/preco.js?v=20261219-130020";
+import { getLicit, getOrgao, getProp, getAta, propTotal, deduzirPapel, papelNome } from "../core/domain.js?v=20261219-130020";
+import { ssel } from "../core/ssel.js?v=20261219-130020";
+import { uploadAnexo, anexoBotoes, campoAnexo, ligarDropzones, campoAnexos, ligarAnexos, salvarAnexos } from "../core/files.js?v=20261219-130020";
+import { gerarPdfReequilibrio } from "../pdf/reequilibrio.js?v=20261219-130020";
 
 export const STATUS_REQ = ["Solicitado", "Em Análise", "Aprovado", "Aprovado Parcial", "Negado", "Cancelado"];
 const COR = { Aprovado: "tag-green", "Aprovado Parcial": "tag-green", Solicitado: "tag-amber", "Em Análise": "tag-blue", Negado: "tag-red", Cancelado: "tag-gray" };
@@ -139,12 +139,13 @@ function abrirForm(r = null) {
       ${r?.aplicado ? `<div class="info-box" style="grid-template-columns:1fr;background:var(--green-bg);border-color:#9fdcbc"><strong style="color:var(--green)">Reequilíbrio aplicado na ATA</strong> em ${r.aplicadoEm ? new Date(r.aplicadoEm).toLocaleString("pt-BR") : "—"}. Os preços da proposta vinculada foram atualizados.</div>` : ""}
       <div class="form-section" style="color:var(--teal)">Documentação comprobatória</div>
       ${linha(campoAnexo("Planilha / cotações", "arq", r?.arqData), campoAnexo("Ofício / documento", "doc", r?.docData))}
+      ${campoAnexos("Outros anexos", "anexos", r?.anexos || [], { dica: "respostas do órgão, e-mails, cálculos, apostilamento — quantos precisar" })}
       <div class="form-section">Histórico interno</div>
       ${linha(blocoHistorico(r, { rotulo: "" }))}`,
     onAberto(form, m) {
       const render = () => renderItens(form, ataSel.value, r?.itens || []);
       ataSel = ssel(form.querySelector("#ata-ssel"), { placeholder: "Nº da ATA, órgão, pregão ou UASG…", itens: opcoesAtas(), value: r?.ataId || "", onSelect: render });
-      ligarDropzones(form); render();
+      ligarDropzones(form); ligarAnexos(form); render();
       m.querySelector("[data-pdf]")?.addEventListener("click", () => gerarPdfReequilibrio(r));
       m.querySelector("[data-aplicar]")?.addEventListener("click", () => aplicarNaAta(r));
       if (r?.id) ligarHistorico(form, r, async (novo) => { await store.setItem("reequilibrio", { ...store.find("reequilibrio", r.id), historico: novo, obs: "" }); r.historico = novo; r.obs = ""; });
@@ -160,6 +161,7 @@ function abrirForm(r = null) {
         totalOrig, totalNovo, valorDif: totalNovo - totalOrig, percReajuste: totalOrig > 0 ? (totalNovo - totalOrig) / totalOrig * 100 : 0, aplicado: r?.aplicado || false, aplicadoEm: r?.aplicadoEm || null, historicoPrecos: r?.historicoPrecos || null, arqData: r?.arqData || "", docData: r?.docData || "", criadoEm: r?.criadoEm || new Date().toISOString() };
       const fa = form.arq.files[0], fd = form.doc.files[0]; if (fa || fd) toast("Enviando anexos…", "info");
       if (fa) item.arqData = await uploadAnexo("reequilibrio", id, "reqArqData", fa); if (fd) item.docData = await uploadAnexo("reequilibrio", id, "reqDocData", fd);
+      if (form.anexos?.files?.length) toast("Enviando anexos…", "info"); item.anexos = await salvarAnexos(form, "anexos", "reequilibrio", id, r?.anexos || [], store.usuarioAtual || "");
       await store.setItem("reequilibrio", item); closeModal();
       if (aprovado(item.status) && !item.aplicado) { toast("Solicitação salva. Abra-a novamente e clique em \"Aplicar na ATA\" para atualizar os preços.", "info", 6000); } else toast("Solicitação salva.");
     },

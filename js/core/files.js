@@ -3,10 +3,10 @@
 // Compatibilidade com o legado: um campo de anexo pode conter
 //   - uma URL https do Storage (formato novo e do legado após sincronizar), ou
 //   - um JSON {name,type,data:"data:..."} (anexo antigo guardado em base64).
-import { storage } from "./firebase.js?v=20261209-115026";
+import { storage } from "./firebase.js?v=20261219-130020";
 import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
-import { icon } from "./ui.js?v=20261209-115026";
-import { esc } from "./utils.js?v=20261209-115026";
+import { icon } from "./ui.js?v=20261219-130020";
+import { esc } from "./utils.js?v=20261219-130020";
 
 export const LIMITE_ANEXO = 15 * 1024 * 1024; // 15 MB
 
@@ -64,4 +64,36 @@ export function ligarDropzones(form) {
     const f = inp.files[0]; const txt = inp.closest(".dz-anexo").querySelector(".dz-anexo-txt");
     txt.textContent = f ? `${f.name} (${(f.size / 1024 / 1024).toFixed(1)} MB) — será enviado ao salvar` : "Clique para anexar";
   }));
+}
+
+// ---------- Vários anexos num registro (lista) ----------
+// Formato salvo: r.anexos = [{ url, nome, tamanho, data, por }]. HTML do campo + leitura no salvar.
+export function campoAnexos(label, name, lista = [], { dica = "" } = {}) {
+  const itens = (lista || []).map((a, i) => `<div class="list-item anx-item" data-anx="${i}"><div class="list-main"><div class="list-title"><a href="${esc(a.url)}" target="_blank" rel="noopener">${icon("file", "ic-inline")} ${esc(a.nome || "arquivo")}</a></div><div class="muted" style="font-size:11.5px">${a.data ? new Date(a.data).toLocaleDateString("pt-BR") : ""}${a.por ? ` · ${esc(String(a.por).split("@")[0])}` : ""}${a.tamanho ? ` · ${(a.tamanho / 1024 / 1024).toFixed(1)} MB` : ""}</div></div><button type="button" class="icon-btn sm anx-rm" title="Remover este anexo ao salvar">${icon("x")}</button></div>`).join("");
+  return `<div class="field anx-campo" style="grid-column:1/-1" data-anx-campo="${esc(name)}"><span>${esc(label)}${dica ? ` · <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">${esc(dica)}</span>` : ""}</span>
+    <div class="list anx-lista">${itens || `<div class="muted" style="font-size:12.5px;padding:6px 2px">Nenhum anexo.</div>`}</div>
+    <label class="dropzone dz-anexos" style="margin-top:6px;padding:10px"><input type="file" name="${esc(name)}" hidden multiple><span class="dz-anexos-txt">Clique para adicionar arquivos (vários de uma vez)</span></label>
+    <input type="hidden" name="${esc(name)}_rm" value=""></div>`;
+}
+// Liga remoção (marca o índice para excluir ao salvar) e texto da dropzone
+export function ligarAnexos(form) {
+  form.querySelectorAll(".anx-campo").forEach((c) => {
+    const rm = c.querySelector(`[name="${c.dataset.anxCampo}_rm"]`);
+    c.addEventListener("click", (e) => { const b = e.target.closest(".anx-rm"); if (!b) return; const it = b.closest(".anx-item"); it.classList.toggle("anx-removido"); it.style.opacity = it.classList.contains("anx-removido") ? ".45" : "";
+      rm.value = [...c.querySelectorAll(".anx-item.anx-removido")].map((x) => x.dataset.anx).join(","); });
+    const inp = c.querySelector(".dz-anexos input[type=file]"); inp.addEventListener("change", () => { const fs = [...inp.files]; c.querySelector(".dz-anexos-txt").textContent = fs.length ? `${fs.length} arquivo(s): ${fs.map((f) => f.name).join(", ").slice(0, 120)} — será(ão) enviado(s) ao salvar` : "Clique para adicionar arquivos (vários de uma vez)"; });
+  });
+}
+// Lê o campo no salvar: remove os marcados, envia os novos. Devolve a lista atualizada.
+export async function salvarAnexos(form, name, colecao, id, lista = [], por = "") {
+  const rmIdx = new Set(String(form.querySelector(`[name="${name}_rm"]`)?.value || "").split(",").filter(Boolean).map(Number));
+  let out = (lista || []).filter((_, i) => !rmIdx.has(i));
+  const files = [...(form.querySelector(`[name="${name}"]`)?.files || [])];
+  for (const f of files) {
+    if (f.size > LIMITE_ANEXO) throw new Error(`"${f.name}" é muito grande (máximo 15 MB).`);
+    const campo = `${name}_${Date.now()}_${f.name.replace(/[^\w.-]+/g, "_").slice(0, 60)}`;
+    const url = await uploadAnexo(colecao, id, campo, f);
+    out = [...out, { url, nome: f.name, tamanho: f.size, data: new Date().toISOString(), por }];
+  }
+  return out;
 }

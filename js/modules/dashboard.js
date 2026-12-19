@@ -1,18 +1,18 @@
 // Dashboard — organizado por pergunta: (1) o que preciso fazer hoje, (2) como estamos no período (com comparação),
 // (3) onde ganhamos e perdemos, (4) financeiro e tendência, (5) análises complementares (recolhidas).
-import { store } from "../core/store.js?v=20261209-115026";
-import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261209-115026";
-import { icon, vazio, tag } from "../core/ui.js?v=20261209-115026";
-import { registro, base, COR_STATUS } from "../core/charts.js?v=20261209-115026";
-import { navigate } from "../core/router.js?v=20261209-115026";
-import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261209-115026";
-import { verEmail } from "./reguas.js?v=20261209-115026";
-import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261209-115026";
-import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261209-115026";
-import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261209-115026";
-import { cobAtraso } from "./cobrancas.js?v=20261209-115026";
-import { margemAtual } from "./propostas.js?v=20261209-115026";
-import { resumoDocs } from "../core/documentos.js?v=20261209-115026";
+import { store } from "../core/store.js?v=20261219-130020";
+import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261219-130020";
+import { icon, vazio, tag } from "../core/ui.js?v=20261219-130020";
+import { registro, base, COR_STATUS } from "../core/charts.js?v=20261219-130020";
+import { navigate } from "../core/router.js?v=20261219-130020";
+import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261219-130020";
+import { verEmail } from "./reguas.js?v=20261219-130020";
+import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261219-130020";
+import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261219-130020";
+import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261219-130020";
+import { cobAtraso } from "./cobrancas.js?v=20261219-130020";
+import { margemAtual } from "./propostas.js?v=20261219-130020";
+import { resumoDocs } from "../core/documentos.js?v=20261219-130020";
 
 const reg = registro();
 let unsub = null, unsubRegua = null;
