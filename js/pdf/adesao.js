@@ -1,9 +1,9 @@
 // Termo de Aceite de Adesão — portado de _gerarTermoAceitePDF.
-import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL, VERDE, ROXO, EMPRESA } from "../core/pdf.js?v=20261219-130020";
-import { store } from "../core/store.js?v=20261219-130020";
-import { fmt, fmtD, fmtNum } from "../core/utils.js?v=20261219-130020";
-import { getLicit, getOrgao, getProp, getAta } from "../core/domain.js?v=20261219-130020";
-import { toast } from "../core/ui.js?v=20261219-130020";
+import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL, VERDE, ROXO, EMPRESA } from "../core/pdf.js?v=20261223-185440";
+import { store } from "../core/store.js?v=20261223-185440";
+import { fmt, fmtD, fmtNum } from "../core/utils.js?v=20261223-185440";
+import { getLicit, getOrgao, getProp, getAta } from "../core/domain.js?v=20261223-185440";
+import { toast } from "../core/ui.js?v=20261223-185440";
 
 function cab(doc) { cabecalho(doc, "TERMO DE ACEITE", "Adesão de Ata de Registro de Preços"); }
 

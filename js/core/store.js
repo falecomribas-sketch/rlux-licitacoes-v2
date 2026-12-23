@@ -9,10 +9,10 @@
 // Escritas vão direto no Firestore (setItem/remove); o listener traz a
 // alteração de volta e dispara os eventos. Não há mais cache manual em
 // localStorage nem botão de sincronizar.
-import { db } from "./firebase.js?v=20261219-130020";
+import { db } from "./firebase.js?v=20261223-185440";
 import {
   collection, onSnapshot, doc, setDoc, deleteDoc, getDoc,
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 // Mesmas coleções da versão atual. Nomes e campos não mudam durante a convivência.
 export const COLLECTIONS = [

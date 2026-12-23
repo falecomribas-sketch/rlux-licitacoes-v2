@@ -1,5 +1,5 @@
 // Popover ancorado a um botão (ex.: "licitações vinculadas").
-import { icon, vazio } from "./ui.js?v=20261219-130020";
+import { icon, vazio } from "./ui.js?v=20261223-185440";
 
 export function popover(anchor, { titulo, corpo, acoes = "" }) {
   fecharPopover();
