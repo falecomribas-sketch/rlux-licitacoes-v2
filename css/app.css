@@ -554,9 +554,10 @@ tr.arrastando td { opacity: .5; } tr.drop-alvo td { box-shadow: inset 0 2px 0 va
 .org-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .org-chip { font-weight: 500; padding: 5px 11px; }
 .org-chip.active { background: var(--amber-soft); border-color: #e6c25a; color: var(--amber-txt); font-weight: 600; }
-.org-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.org-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .org-stat { background: var(--tint); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; min-width: 0; }
 .org-stat .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
 .org-stat .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
 .org-stat .v.bad { color: var(--red); }
-@media (max-width: 900px) { .org-stats { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 1100px) { .org-stats { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 700px) { .org-stats { grid-template-columns: repeat(2, 1fr); } }

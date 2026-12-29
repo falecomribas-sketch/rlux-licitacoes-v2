@@ -1,13 +1,13 @@
 // Órgãos públicos. Campos: id, uasg, nome, cnpj, municipio, estado, contatos[{nome,cargo,email,telefone}]
-import { store, newId } from "../core/store.js?v=20261223-185440";
-import { dataTable, acoes, btnEditar, btnExcluir, btnVer, onAction } from "../core/table.js?v=20261223-185440";
-import { formModal, lerForm, campo, inputTxt, select, linha, exportarExcel, UFS, mascaraCnpj } from "../core/forms.js?v=20261223-185440";
-import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261223-185440";
-import { esc, h, raw, toTitleCase, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261223-185440";
-import { podeEditar } from "../core/auth.js?v=20261223-185440";
-import { getPortal, PAPEIS, papelNome, deduzirPapel, PAPEL_CLASS } from "../core/domain.js?v=20261223-185440";
-import { popover } from "../core/popover.js?v=20261223-185440";
-import { blocoRelacao, ligarRelacao, lerRelacaoForm, relacaoDe, marcadorOrgao, NIVEL_TAG, nivelNome, faixaOrgao, anotarNoOrgao } from "../core/orgao-relacao.js?v=20261223-185440";
+import { store, newId } from "../core/store.js?v=20261229-014750";
+import { dataTable, acoes, btnEditar, btnExcluir, btnVer, onAction } from "../core/table.js?v=20261229-014750";
+import { formModal, lerForm, campo, inputTxt, select, linha, exportarExcel, UFS, mascaraCnpj } from "../core/forms.js?v=20261229-014750";
+import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20261229-014750";
+import { esc, h, raw, fmt, toTitleCase, cnpjDigitos, cnpjFormatado } from "../core/utils.js?v=20261229-014750";
+import { podeEditar } from "../core/auth.js?v=20261229-014750";
+import { getPortal, PAPEIS, papelNome, deduzirPapel, PAPEL_CLASS } from "../core/domain.js?v=20261229-014750";
+import { popover } from "../core/popover.js?v=20261229-014750";
+import { blocoRelacao, ligarRelacao, lerRelacaoForm, relacaoDe, marcadorOrgao, NIVEL_TAG, nivelNome, faixaOrgao, anotarNoOrgao, empenhosDoOrgao } from "../core/orgao-relacao.js?v=20261229-014750";
 
 const REGIAO = {
   PR: "Sul", SC: "Sul", RS: "Sul", SP: "Sudeste", RJ: "Sudeste", MG: "Sudeste", ES: "Sudeste",
@@ -66,6 +66,7 @@ export default {
         { key: "contatos", label: "Contatos", num: true, sort: (o) => (o.contatos || []).length,
           render: (o) => { const n = (o.contatos || []).length; return tag(String(n), n ? "tag-green" : "tag-red"); } },
         { key: "relacao", label: "Relacionamento", sort: (o) => ({ evitar: 0, atencao: 1, normal: 2 })[relacaoDe(o).nivel], render: (o) => { const r = relacaoDe(o); return r.nivel === "normal" ? '<span class="muted">Normal</span>' : `<span class="tag ${NIVEL_TAG[r.nivel]}" title="${esc(r.textos.join(" · "))}">${nivelNome(r.nivel)}</span>${r.auto.atraso ? `<div class="muted" style="font-size:11px">pgto. médio ${r.auto.atraso.dias} dias</div>` : ""}`; } },
+        { key: "empenhado", label: "Empenhado", num: true, sort: (o) => empenhosDoOrgao(o.id).total, render: (o) => { const e = empenhosDoOrgao(o.id); return e.n ? `${fmt(e.total)}<div class="muted" style="font-size:11px">${e.n} emp. · ticket ${fmt(e.medio)}</div>` : '<span class="muted">—</span>'; } },
         { key: "lics", label: "Licitações", num: true, sort: (o) => licsDe(o.id).length,
           render: (o) => licsDe(o.id).length ? `<button class="link-btn" data-act="lics" data-id="${esc(o.id)}">${licsDe(o.id).length}</button>` : '<span class="muted">0</span>' },
         { key: "acoes", label: "", sort: false, width: "120px", render: (o) => acoes(btnVer(o.id), ...(podeEditar()
@@ -94,7 +95,7 @@ export default {
       excel: () => {
         const rows = [];
         store.get("orgaos").forEach((o) => {
-          const rel = relacaoDe(o); const base = { UASG: o.uasg || "", Nome: o.nome, CNPJ: o.cnpj || "", Município: o.municipio || "", Estado: o.estado || "", Relacionamento: nivelNome(rel.nivel), Motivos: rel.textos.join("; ") };
+          const rel = relacaoDe(o); const base = { UASG: o.uasg || "", Nome: o.nome, CNPJ: o.cnpj || "", Município: o.municipio || "", Estado: o.estado || "", Relacionamento: nivelNome(rel.nivel), Motivos: rel.textos.join("; "), "Total empenhado": +empenhosDoOrgao(o.id).total.toFixed(2), "Nº empenhos": empenhosDoOrgao(o.id).n, "Ticket médio": empenhosDoOrgao(o.id).medio != null ? +empenhosDoOrgao(o.id).medio.toFixed(2) : "" };
           const cs = o.contatos || [];
           if (!cs.length) rows.push({ ...base, Contato: "", Cargo: "", Email: "", Telefone: "" });
           else cs.forEach((c) => rows.push({ ...base, Contato: c.nome || "", Cargo: c.cargo || "", Papel: papelNome(deduzirPapel(c)) || "", Email: c.email || "", Telefone: c.telefone || "" }));

@@ -2,11 +2,11 @@
 // renovação D-60/D-30, agradecimento) e os textos dos e-mails.
 // Portado do legado. Estado em Firestore: config/reguaEnvios (último carimbo por
 // tipo) e config/reguaHist (histórico acumulado). Sem localStorage.
-import { store } from "./store.js?v=20261223-185440";
-import { fmt, fmtD, hojeIso, diasAte } from "./utils.js?v=20261223-185440";
-import { getLicit, getOrgao, getProp, getAta, isVencido, propTotal, propEmpenhado, propSaldo, propSaldoDetalhado, adesaoSaldo, ataFoiRenovada } from "./domain.js?v=20261223-185440";
-import { EMPRESA } from "./pdf.js?v=20261223-185440";
-import { toast } from "./ui.js?v=20261223-185440";
+import { store } from "./store.js?v=20261229-014750";
+import { fmt, fmtD, hojeIso, diasAte } from "./utils.js?v=20261229-014750";
+import { getLicit, getOrgao, getProp, getAta, isVencido, propTotal, propEmpenhado, propSaldo, propSaldoDetalhado, adesaoSaldo, ataFoiRenovada } from "./domain.js?v=20261229-014750";
+import { EMPRESA } from "./pdf.js?v=20261229-014750";
+import { toast } from "./ui.js?v=20261229-014750";
 
 // ---------- estado ----------
 let envios = {}, hist = {}; let carregado = false;

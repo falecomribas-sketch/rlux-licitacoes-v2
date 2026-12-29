@@ -1,16 +1,20 @@
 // Relacionamento com o órgão: classificação (normal / atenção / evitar), motivos, histórico interno e indicadores
 // calculados dos dados que já existem (cobranças pagas, propostas, desclassificações).
 // Gravado no próprio órgão: o.relacao = { classif, motivos: [] }, o.historico = [...] (mesmo formato de historico.js).
-import { store } from "./store.js?v=20261223-185440";
-import { esc, fmtD, toTitleCase } from "./utils.js?v=20261223-185440";
-import { getLicit, getProp, isVencido } from "./domain.js?v=20261223-185440";
-import { formModal, lerForm, campo, select, linha } from "./forms.js?v=20261223-185440";
-import { toast, closeModal, icon } from "./ui.js?v=20261223-185440";
-import { entradasDe, comEntradas, entrada, blocoHistorico, ligarHistorico } from "./historico.js?v=20261223-185440";
+import { store } from "./store.js?v=20261229-014750";
+import { esc, fmtD, toTitleCase } from "./utils.js?v=20261229-014750";
+import { getLicit, getProp, isVencido, propTotal } from "./domain.js?v=20261229-014750";
+import { formModal, lerForm, campo, select, linha } from "./forms.js?v=20261229-014750";
+import { toast, closeModal, icon } from "./ui.js?v=20261229-014750";
+import { entradasDe, comEntradas, entrada, blocoHistorico, ligarHistorico } from "./historico.js?v=20261229-014750";
 
 export const CLASSIF = [["normal", "Normal"], ["atencao", "Atenção"], ["evitar", "Evitar"]];
 export const MOTIVOS = [["atraso", "Paga com atraso"], ["fracionado", "Entrega muito fracionada"], ["penalizou", "Já nos penalizou"], ["marca", "Cria caso na troca de marca"], ["amostra", "Exige amostra / laudo além do edital"], ["comunicacao", "Comunicação difícil"]];
 export const LIMITE_ATRASO = 45; // dias — acima disso, "Paga com atraso" acende sozinho
+export const FRACIONADO_MIN_EMP = 6; // a partir de quantos empenhos avaliamos fracionamento
+export const FRACIONADO_PCT = 15; // ticket médio abaixo de x% do valor médio das propostas vencidas => "Entrega muito fracionada"
+const valorEmp = (e) => +(e.valorRecebido || e.valorEmpenho || 0);
+const brl = (v) => (v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }));
 const motivoNome = (k) => (MOTIVOS.find((m) => m[0] === k) || [])[1] || k;
 
 // Órgão de uma cobrança (empenho → proposta/adesão → órgão; ou avulsa)
@@ -25,11 +29,15 @@ function orgaoDaCobranca(c) {
 let agg = null;
 function agregados() {
   if (agg) return agg; agg = new Map();
-  const de = (id) => { if (!agg.has(id)) agg.set(id, { dias: [], props: [], pen: [] }); return agg.get(id); };
+  const de = (id) => { if (!agg.has(id)) agg.set(id, { dias: [], props: [], pen: [], emp: [] }); return agg.get(id); };
   store.get("cobrancas").forEach((c) => { if (c.status !== "Pago" || !c.pagamento || !c.emissao) return; const oid = orgaoDaCobranca(c); if (!oid) return;
     const d = Math.round((new Date(c.pagamento + "T00:00:00") - new Date(c.emissao + "T00:00:00")) / 864e5); if (d >= 0 && d < 1000) de(oid).dias.push(d); });
   const licOrg = new Map(store.get("licitacoes").map((l) => [l.id, l.orgaoId]));
   store.get("propostas").forEach((p) => { if (p.espelhoDeAtaId) return; const oid = licOrg.get(p.licitacaoId); if (!oid) return; const a = de(oid); a.props.push(p); (p.desclassificacoes || []).forEach((d) => a.pen.push({ ...d, prop: p })); });
+  // Empenhos: adesão conta para o órgão aderente; os demais, para o órgão da licitação da proposta
+  const propLic = new Map(store.get("propostas").map((p) => [p.id, p.licitacaoId]));
+  const adesOrg = new Map(store.get("adesoes").map((a) => [a.id, a.orgaoId]));
+  store.get("empenhos").forEach((e) => { const oid = e.adesaoId ? adesOrg.get(e.adesaoId) : licOrg.get(propLic.get(e.propostaId)); if (!oid) return; const v = valorEmp(e); if (v > 0) de(oid).emp.push(v); });
   return agg;
 }
 try { store.on("*", () => { agg = null; }); } catch { /* fora do app (testes) */ }
@@ -40,11 +48,24 @@ export function prazoMedioPagamento(orgaoId) {
   const dias = agregados().get(orgaoId)?.dias || [];
   return { n: dias.length, dias: dias.length ? Math.round(dias.reduce((s, d) => s + d, 0) / dias.length) : null, max: dias.length ? Math.max(...dias) : null };
 }
+// Ticket médio por empenho e total empenhado com o órgão
+export function empenhosDoOrgao(orgaoId) {
+  const v = agregados().get(orgaoId)?.emp || []; const total = v.reduce((s, x) => s + x, 0);
+  return { n: v.length, total, medio: v.length ? total / v.length : null, min: v.length ? Math.min(...v) : null, max: v.length ? Math.max(...v) : null };
+}
+// Fracionamento: muitos empenhos pequenos em relação ao valor médio das propostas vencidas
+function fracionamentoDe(orgaoId) {
+  const a = agregados().get(orgaoId); if (!a) return null; const emp = empenhosDoOrgao(orgaoId);
+  const venc = a.props.filter(isVencido); const registrado = venc.reduce((s, p) => s + propTotal(p), 0);
+  if (emp.n < FRACIONADO_MIN_EMP || !venc.length || registrado <= 0) return null;
+  const mediaVenc = registrado / venc.length; const pct = emp.medio / mediaVenc * 100;
+  return pct < FRACIONADO_PCT ? { n: emp.n, medio: emp.medio, pct } : null;
+}
 export function indicadores(orgaoId) {
-  const a = agregados().get(orgaoId) || { props: [], pen: [] }; const props = a.props;
-  const vencidas = props.filter(isVencido).length;
+  const a = agregados().get(orgaoId) || { props: [], pen: [], emp: [] }; const props = a.props;
+  const venc = props.filter(isVencido); const vencidas = venc.length; const registrado = venc.reduce((s, p) => s + propTotal(p), 0); const emp = empenhosDoOrgao(orgaoId);
   const ult = props.map((p) => ({ p, l: getLicit(p.licitacaoId) })).sort((x, y) => String(y.l.data || "").localeCompare(String(x.l.data || "")))[0] || null;
-  return { prazo: prazoMedioPagamento(orgaoId), propostas: { n: props.length, vencidas, pct: props.length ? Math.round(vencidas / props.length * 100) : null }, penalidades: a.pen, ultimo: ult ? { numero: ult.l.numero || "", tipo: ult.l.tipo || "", data: ult.l.data || "", status: ult.p.status || "" } : null };
+  return { prazo: prazoMedioPagamento(orgaoId), propostas: { n: props.length, vencidas, pct: props.length ? Math.round(vencidas / props.length * 100) : null, registrado, porVitoria: vencidas ? emp.total / vencidas : null, pctEmpenhado: registrado > 0 ? Math.round(emp.total / registrado * 100) : null }, empenhos: emp, penalidades: a.pen, ultimo: ult ? { numero: ult.l.numero || "", tipo: ult.l.tipo || "", data: ult.l.data || "", status: ult.p.status || "" } : null };
 }
 // Situação consolidada: classificação gravada + motivos marcados + motivos automáticos
 export function relacaoDe(o) {
@@ -52,9 +73,10 @@ export function relacaoDe(o) {
   const r = o.relacao || {}; const motivos = new Set(r.motivos || []); const auto = {};
   const pz = prazoMedioPagamento(o.id); if (pz.dias != null && pz.dias > LIMITE_ATRASO) { motivos.add("atraso"); auto.atraso = pz; }
   const pen = agregados().get(o.id)?.pen || []; if (pen.length) { motivos.add("penalizou"); auto.penalizou = pen.length; }
+  const fr = fracionamentoDe(o.id); if (fr) { motivos.add("fracionado"); auto.fracionado = fr; }
   const classif = r.classif || "normal";
   const nivel = classif === "evitar" ? "evitar" : classif === "atencao" || motivos.size ? "atencao" : "normal";
-  const textos = [...motivos].map((k) => k === "atraso" && auto.atraso ? `Paga com atraso (média de ${auto.atraso.dias} dias em ${auto.atraso.n} NF${auto.atraso.n > 1 ? "s" : ""})` : k === "penalizou" && auto.penalizou ? `Já nos penalizou (${auto.penalizou} desclassificação/penalidade registrada${auto.penalizou > 1 ? "s" : ""})` : motivoNome(k));
+  const textos = [...motivos].map((k) => k === "atraso" && auto.atraso ? `Paga com atraso (média de ${auto.atraso.dias} dias em ${auto.atraso.n} NF${auto.atraso.n > 1 ? "s" : ""})` : k === "penalizou" && auto.penalizou ? `Já nos penalizou (${auto.penalizou} desclassificação/penalidade registrada${auto.penalizou > 1 ? "s" : ""})` : k === "fracionado" && auto.fracionado ? `Entrega muito fracionada (ticket médio ${brl(auto.fracionado.medio)} em ${auto.fracionado.n} empenhos)` : motivoNome(k));
   return { classif, motivos: [...motivos], auto, nivel, ultima: entradasDe(o)[0] || null, textos };
 }
 export const NIVEL_TAG = { normal: "tag-gray", atencao: "tag-amber", evitar: "tag-red" };
@@ -87,7 +109,8 @@ export function blocoRelacao(o) {
       `<div class="field" style="grid-column:span 2"><span>Motivos</span><div class="org-chips">${MOTIVOS.map(([k, n]) => `<label class="chip org-chip ${marc.has(k) ? "active" : ""}"><input type="checkbox" name="rel_m_${k}" ${marc.has(k) ? "checked" : ""} hidden>${esc(n)}${rel?.auto?.[k] ? ` <span class="muted" title="Detectado automaticamente">· auto</span>` : ""}</label>`).join("")}</div></div>`)}
     ${ind ? `<div class="org-stats">
       ${stat("Prazo médio de pagamento", ind.prazo.dias != null ? `${ind.prazo.dias} dias` : "—", ind.prazo.n ? `${ind.prazo.n} NF(s) paga(s) · emissão → pagamento · maior: ${ind.prazo.max} dias` : "sem NF paga registrada", ind.prazo.dias != null && ind.prazo.dias > LIMITE_ATRASO)}
-      ${stat("Propostas", ind.propostas.n, ind.propostas.n ? `${ind.propostas.vencidas} vencida(s) · ${ind.propostas.pct}%` : "nenhuma ainda", false)}
+      ${stat("Ticket médio por empenho", ind.empenhos.medio != null ? brl(ind.empenhos.medio) : "—", ind.empenhos.n ? `${ind.empenhos.n} empenho(s) · total ${brl(ind.empenhos.total)}<br>menor ${brl(ind.empenhos.min)} · maior ${brl(ind.empenhos.max)}` : "nenhum empenho registrado", !!rel?.auto?.fracionado)}
+      ${stat("Propostas / atas", ind.propostas.n ? `${ind.propostas.vencidas} de ${ind.propostas.n}` : "0", ind.propostas.n ? `${ind.propostas.pct}% vencidas${ind.propostas.porVitoria != null ? ` · ${brl(ind.propostas.porVitoria)} empenhados por vitória` : ""}${ind.propostas.pctEmpenhado != null ? `<br>${ind.propostas.pctEmpenhado}% do registrado já empenhado` : ""}` : "nenhuma ainda", false)}
       ${stat("Desclassificações / penalidades", ind.penalidades.length, ind.penalidades.length ? ind.penalidades.slice(0, 2).map((d) => `${fmtD(d.data)}${d.motivo ? ` · ${esc(d.motivo.slice(0, 40))}` : ""}`).join("; ") : "nenhuma registrada", ind.penalidades.length > 0)}
       ${stat("Último certame", ind.ultimo ? esc(ind.ultimo.numero || "—") : "—", ind.ultimo ? `${ind.ultimo.data ? fmtD(ind.ultimo.data) : ""} · ${esc(ind.ultimo.status)}` : "", false)}
     </div>` : ""}
