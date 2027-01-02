@@ -1,23 +1,24 @@
 // Dashboard — organizado por pergunta: (1) o que preciso fazer hoje, (2) como estamos no período (com comparação),
 // (3) onde ganhamos e perdemos, (4) financeiro e tendência, (5) análises complementares (recolhidas).
-import { store } from "../core/store.js?v=20270102-123850";
-import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20270102-123850";
-import { icon, vazio, tag } from "../core/ui.js?v=20270102-123850";
-import { registro, base, COR_STATUS } from "../core/charts.js?v=20270102-123850";
-import { navigate } from "../core/router.js?v=20270102-123850";
-import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20270102-123850";
-import { verEmail } from "./reguas.js?v=20270102-123850";
-import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20270102-123850";
-import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20270102-123850";
-import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20270102-123850";
-import { cobAtraso } from "./cobrancas.js?v=20270102-123850";
-import { margemAtual } from "./propostas.js?v=20270102-123850";
-import { resumoDocs } from "../core/documentos.js?v=20270102-123850";
+import { store } from "../core/store.js?v=20270102-125236";
+import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20270102-125236";
+import { icon, vazio, tag } from "../core/ui.js?v=20270102-125236";
+import { registro, base, COR_STATUS } from "../core/charts.js?v=20270102-125236";
+import { navigate } from "../core/router.js?v=20270102-125236";
+import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20270102-125236";
+import { verEmail } from "./reguas.js?v=20270102-125236";
+import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20270102-125236";
+import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20270102-125236";
+import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20270102-125236";
+import { cobAtraso } from "./cobrancas.js?v=20270102-125236";
+import { margemAtual } from "./propostas.js?v=20270102-125236";
+import { resumoDocs } from "../core/documentos.js?v=20270102-125236";
 
 const reg = registro();
 let unsub = null, unsubRegua = null;
 let periodoSel = null;   // "2026" | "12m" | "todos"
 let metrica = "vencido";
+let baseVendas = "empenhado"; // Mix por categoria e Top produtos: "empenhado" (itens dos empenhos, pela data do empenho) ou "vencido" (itens das propostas vencidas + adesões, pela data da vitória)
 
 // Paleta dos gráficos (pele grafite): principal, atenção, positivo, neutro.
 const C = { grafite: "#1a1d23", grafite2: "#4a4f5a", serie: "#4f6d8f", serie2: "#9fb3c8", red: "#CF0001", green: "#1b8a5a", amber: "#d9a400", orange: "#d9641c", purple: "#6d3fc9", teal: "#0f7f8c", gray: "#c9cbd1", gray2: "#e6e4df" };
@@ -52,12 +53,12 @@ export default {
         <div class="card"><div class="card-head"><h2>Vencido vs empenhado (acumulado)</h2></div><div class="card-body"><div class="chart-box"><canvas id="c-acum"></canvas><div class="chart-empty" hidden></div></div></div></div>
       </div>
       <div class="grid grid-3">
-        <div class="card"><div class="card-head"><h2>Mix de receita por categoria <span class="muted" style="font-weight:400;font-size:12px">· propostas vencidas + adesões</span></h2></div><div class="card-body"><div class="chart-box sm"><canvas id="c-mix"></canvas><div class="chart-empty" hidden></div></div></div></div>
+        <div class="card"><div class="card-head"><h2>Mix de receita por categoria</h2><select class="input input-sm" data-base-vendas><option value="empenhado">Empenhado</option><option value="vencido">Vencido</option></select></div><div class="card-body"><div class="chart-box sm"><canvas id="c-mix"></canvas><div class="chart-empty" hidden></div></div></div></div>
         <div class="card"><div class="card-head"><h2>Empenhos por estado</h2></div><div class="card-body"><div class="chart-box sm"><canvas id="c-estado"></canvas><div class="chart-empty" hidden></div></div></div></div>
         <div class="card"><div class="card-head"><h2>Resultado das propostas (R$)</h2></div><div class="card-body"><div class="chart-box sm"><canvas id="c-result"></canvas><div class="chart-empty" hidden></div></div></div></div>
       </div>
       <div class="grid grid-2">
-        <div class="card"><div class="card-head"><h2>Top produtos vendidos <span class="muted" style="font-weight:400;font-size:12px">· propostas vencidas + adesões</span></h2><button class="btn btn-ghost btn-sm" data-act="ir" data-para="produtos">Produtos</button></div><div class="card-body flush" id="dash-topprod"></div></div>
+        <div class="card"><div class="card-head"><h2>Top produtos vendidos</h2><div style="display:flex;gap:6px;align-items:center"><select class="input input-sm" data-base-vendas><option value="empenhado">Empenhado</option><option value="vencido">Vencido</option></select><button class="btn btn-ghost btn-sm" data-act="ir" data-para="produtos">Produtos</button></div></div><div class="card-body flush" id="dash-topprod"></div></div>
         <div class="card"><div class="card-head"><h2>Órgãos que mais empenham</h2><button class="btn btn-ghost btn-sm" data-act="ir" data-para="empenhos">Empenhos</button></div><div class="card-body flush" id="dash-top-org"></div></div>
       </div>
 
@@ -74,6 +75,7 @@ export default {
 
     $("#dash-periodo").addEventListener("change", (e) => { periodoSel = e.target.value; update(); });
     $("#dash-metrica").addEventListener("change", (e) => { metrica = e.target.value; update(); });
+    el.querySelectorAll("[data-base-vendas]").forEach((sl) => { sl.value = baseVendas; sl.addEventListener("change", (e) => { baseVendas = e.target.value; el.querySelectorAll("[data-base-vendas]").forEach((x) => { x.value = baseVendas; }); update(); }); });
     iniciarRegua();
     el.addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (!b) return;
       if (b.dataset.act === "ir") { if (b.dataset.busca) sessionStorage.setItem("rlux.busca:" + b.dataset.para, b.dataset.busca); navigate(b.dataset.para); }
@@ -247,14 +249,22 @@ function update() {
 
   // mix por categoria (barras horizontais ordenadas)
   const prods = store.get("produtos"); const catMap = {};
-  // Itens vendidos no período: propostas vencidas + adesões aprovadas (item da adesão herda o produto do item original da ATA)
+  // Itens vendidos no período. "vencido": itens das propostas vencidas + adesões aprovadas (data da vitória/solicitação).
+  // "empenhado": quantidades dos empenhos do período (itensRecebidos, na ordem dos itens da proposta/adesão), pela data do empenho.
   const itensVendidos = [];
-  A.vencF.forEach((p) => (p.itens || []).forEach((i) => itensVendidos.push({ produtoId: i.produtoId, codigo: i.codigo, nome: i.nome, qtd: i.qtd || 0, total: i.total || 0 })));
-  A.adesoesF.forEach((a) => { const ata = store.find("atas", a.ataId); const orig = getProp(ata?.propostaId)?.itens || [];
-    (a.itens || []).forEach((i) => { const oi = orig.find((x) => x.num === i.num) || orig.find((x) => x.codigo && x.codigo === i.codigo) || {}; itensVendidos.push({ produtoId: i.produtoId || oi.produtoId, codigo: i.codigo || oi.codigo, nome: i.nome || oi.nome, qtd: i.qtdAdesao || 0, total: i.total || 0 }); }); });
+  const itemAdesao = (a, i) => { const ata = store.find("atas", a.ataId); const orig = getProp(ata?.propostaId)?.itens || []; const oi = orig.find((x) => x.num === i.num) || orig.find((x) => x.codigo && x.codigo === i.codigo) || {};
+    return { produtoId: i.produtoId || oi.produtoId, codigo: i.codigo || oi.codigo, nome: i.nome || oi.nome, preco: i.qtdAdesao ? (i.total || 0) / i.qtdAdesao : (oi.preco || 0) }; };
+  if (baseVendas === "vencido") {
+    A.vencF.forEach((p) => (p.itens || []).forEach((i) => itensVendidos.push({ produtoId: i.produtoId, codigo: i.codigo, nome: i.nome, qtd: i.qtd || 0, total: i.total || 0 })));
+    A.adesoesF.forEach((a) => (a.itens || []).forEach((i) => itensVendidos.push({ ...itemAdesao(a, i), qtd: i.qtdAdesao || 0, total: i.total || 0 })));
+  } else {
+    A.empsF.forEach((e) => { const qs = e.itensRecebidos || []; if (!qs.some((q) => q > 0)) return;
+      if (e.adesaoId) { const a = store.find("adesoes", e.adesaoId); (a?.itens || []).forEach((i, idx) => { const q = +qs[idx] || 0; if (!q) return; const it = itemAdesao(a, i); itensVendidos.push({ ...it, qtd: q, total: q * it.preco }); }); }
+      else { const p = getProp(e.propostaId); (p?.itens || []).forEach((i, idx) => { const q = +qs[idx] || 0; if (!q) return; itensVendidos.push({ produtoId: i.produtoId, codigo: i.codigo, nome: i.nome, qtd: q, total: q * (i.preco || 0) }); }); } });
+  }
   itensVendidos.forEach((i) => { const prod = prods.find((x) => x.id === i.produtoId); const cat = prod ? getCat(prod.catId) : {}; const k = cat.nome || "Sem categoria"; (catMap[k] ||= { val: 0, cor: cat.cor || C.gray }).val += i.total || 0; });
   const catK = Object.keys(catMap).sort((a, b) => catMap[b].val - catMap[a].val).slice(0, 8); const catTot = catK.reduce((s, k) => s + catMap[k].val, 0);
-  grafico("mix", "c-mix", catK.length, "Sem vendas (propostas vencidas ou adesões) no período.", { type: "bar", data: { labels: catK, datasets: [{ data: catK.map((k) => catMap[k].val), backgroundColor: catK.map((k) => catMap[k].cor), borderRadius: 4 }] },
+  grafico("mix", "c-mix", catK.length, baseVendas === "empenhado" ? "Sem itens empenhados no período." : "Sem propostas vencidas ou adesões no período.", { type: "bar", data: { labels: catK, datasets: [{ data: catK.map((k) => catMap[k].val), backgroundColor: catK.map((k) => catMap[k].cor), borderRadius: 4 }] },
     options: base({ indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: (i) => `${fmt(i.raw)} · ${pct(i.raw / catTot * 100)}` } } }, scales: { x: { beginAtZero: true, ticks: { callback: abrev } }, y: { ticks: { autoSkip: false, font: { size: 11 } } } } }) });
 
   // empenhos por estado
@@ -274,7 +284,7 @@ function update() {
   // top produtos / órgãos
   const pv = {}; itensVendidos.forEach((i) => { const k = i.produtoId || i.codigo || i.nome; const r = (pv[k] ||= { nome: i.nome, codigo: i.codigo, qtd: 0, receita: 0, n: 0 }); r.qtd += i.qtd || 0; r.receita += i.total || 0; r.n++; });
   const topP = Object.values(pv).sort((a, b) => b.receita - a.receita).slice(0, 6);
-  $("#dash-topprod").innerHTML = topP.length ? `<div class="table-wrap"><table><thead><tr><th>Produto</th><th class="num">Qtd</th><th class="num">Receita</th></tr></thead><tbody>${topP.map((x) => h`<tr class="clicavel" data-act="ir" data-para="produtos" data-busca="${x.codigo || x.nome || ""}"><td><strong>${(x.nome || "").slice(0, 34)}</strong><div class="muted" style="font-size:11px">${x.codigo || ""} · ${x.n} proposta${x.n > 1 ? "s" : ""}</div></td><td class="num">${x.qtd.toLocaleString("pt-BR")}</td><td class="num"><strong>${fmt(x.receita)}</strong></td></tr>`).join("")}</tbody></table></div>` : vazio("Sem produtos vendidos no período");
+  $("#dash-topprod").innerHTML = topP.length ? `<div class="table-wrap"><table><thead><tr><th>Produto</th><th class="num">Qtd</th><th class="num">Receita</th></tr></thead><tbody>${topP.map((x) => h`<tr class="clicavel" data-act="ir" data-para="produtos" data-busca="${x.codigo || x.nome || ""}"><td><strong>${(x.nome || "").slice(0, 34)}</strong><div class="muted" style="font-size:11px">${x.codigo || ""} · ${x.n} proposta${x.n > 1 ? "s" : ""}</div></td><td class="num">${x.qtd.toLocaleString("pt-BR")}</td><td class="num"><strong>${fmt(x.receita)}</strong></td></tr>`).join("")}</tbody></table></div>` : vazio(baseVendas === "empenhado" ? "Sem itens empenhados no período" : "Sem produtos vendidos (propostas vencidas ou adesões) no período");
   const orgMap = {}; A.empsF.forEach((e) => { const o = orgaoDoEmp(e); if (!o.nome) return; const g = (orgMap[o.id] ||= { nome: o.nome, uasg: o.uasg || "", total: 0, qtd: 0 }); g.total += e.valorRecebido || 0; g.qtd++; });
   const topO = Object.values(orgMap).sort((a, b) => b.total - a.total).slice(0, 6);
   $("#dash-top-org").innerHTML = topO.length ? `<div class="table-wrap"><table><thead><tr><th>Órgão</th><th class="num">Empenhos</th><th class="num">Total</th></tr></thead><tbody>${topO.map((o) => h`<tr class="clicavel" data-act="ir" data-para="empenhos" data-busca="${o.nome}"><td><strong>${toTitleCase(o.nome).slice(0, 38)}</strong><div class="muted" style="font-size:11px">UASG ${o.uasg || "—"}</div></td><td class="num">${o.qtd}</td><td class="num"><strong>${fmt(o.total)}</strong></td></tr>`).join("")}</tbody></table></div>` : vazio("Sem empenhos no período");

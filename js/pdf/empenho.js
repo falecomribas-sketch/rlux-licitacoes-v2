@@ -1,9 +1,9 @@
 // Nota de Empenho (proposta) e Empenho de Adesão — portados de gerarPDFEmp.
-import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL, ROXO, VERDE } from "../core/pdf.js?v=20270102-123850";
-import { store } from "../core/store.js?v=20270102-123850";
-import { fmt, fmtD } from "../core/utils.js?v=20270102-123850";
-import { getLicit, getOrgao, getProp, getPortal, getAta, propTotal } from "../core/domain.js?v=20270102-123850";
-import { toast } from "../core/ui.js?v=20270102-123850";
+import { novoDoc, cabecalho, rodape, tabelaPadrao, AZUL, ROXO, VERDE } from "../core/pdf.js?v=20270102-125236";
+import { store } from "../core/store.js?v=20270102-125236";
+import { fmt, fmtD } from "../core/utils.js?v=20270102-125236";
+import { getLicit, getOrgao, getProp, getPortal, getAta, propTotal } from "../core/domain.js?v=20270102-125236";
+import { toast } from "../core/ui.js?v=20270102-125236";
 
 export async function gerarPdfEmpenho(e) {
   const doc = await novoDoc("landscape");
