@@ -1,9 +1,9 @@
 // Ponte com as funções de servidor (IA). O navegador nunca vê a chave da API:
 // envia os PDFs para o Storage e pede ao servidor que analise.
-import { app, storage } from "./firebase.js?v=20270102-123622";
+import { app, storage } from "./firebase.js?v=20270102-123850";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
-import { newId } from "./store.js?v=20270102-123622";
+import { newId } from "./store.js?v=20270102-123850";
 
 const functions = getFunctions(app, "southamerica-east1");
 export const LIMITE_PDF = 30 * 1024 * 1024;

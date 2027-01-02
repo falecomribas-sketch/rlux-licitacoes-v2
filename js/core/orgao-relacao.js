@@ -1,12 +1,12 @@
 // Relacionamento com o órgão: classificação (normal / atenção / evitar), motivos, histórico interno e indicadores
 // calculados dos dados que já existem (cobranças pagas, propostas, desclassificações).
 // Gravado no próprio órgão: o.relacao = { classif, motivos: [] }, o.historico = [...] (mesmo formato de historico.js).
-import { store } from "./store.js?v=20270102-123622";
-import { esc, fmtD, toTitleCase } from "./utils.js?v=20270102-123622";
-import { getLicit, getProp, isVencido, propTotal } from "./domain.js?v=20270102-123622";
-import { formModal, lerForm, campo, select, linha } from "./forms.js?v=20270102-123622";
-import { toast, closeModal, icon } from "./ui.js?v=20270102-123622";
-import { entradasDe, comEntradas, entrada, blocoHistorico, ligarHistorico } from "./historico.js?v=20270102-123622";
+import { store } from "./store.js?v=20270102-123850";
+import { esc, fmtD, toTitleCase } from "./utils.js?v=20270102-123850";
+import { getLicit, getProp, isVencido, propTotal } from "./domain.js?v=20270102-123850";
+import { formModal, lerForm, campo, select, linha } from "./forms.js?v=20270102-123850";
+import { toast, closeModal, icon } from "./ui.js?v=20270102-123850";
+import { entradasDe, comEntradas, entrada, blocoHistorico, ligarHistorico } from "./historico.js?v=20270102-123850";
 
 export const CLASSIF = [["normal", "Normal"], ["atencao", "Atenção"], ["evitar", "Evitar"]];
 export const MOTIVOS = [["atraso", "Paga com atraso"], ["fracionado", "Entrega muito fracionada"], ["penalizou", "Já nos penalizou"], ["marca", "Cria caso na troca de marca"], ["amostra", "Exige amostra / laudo além do edital"], ["comunicacao", "Comunicação difícil"]];
