@@ -1,9 +1,9 @@
 // PDF da proposta comercial — portado do legado (gerarPDF), mesmo layout.
-import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL, TINTA, LINHA } from "../core/pdf.js?v=20270102-125236";
-import { store } from "../core/store.js?v=20270102-125236";
-import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20270102-125236";
-import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20270102-125236";
-import { toast } from "../core/ui.js?v=20270102-125236";
+import { novoDoc, cabecalho, tituloSecao, assinatura, tabelaPadrao, EMPRESA, AZUL, TINTA, LINHA } from "../core/pdf.js?v=20270102-132034";
+import { store } from "../core/store.js?v=20270102-132034";
+import { fmt, fmtD, toTitleCase } from "../core/utils.js?v=20270102-132034";
+import { getLicit, getOrgao, getPortal, propTotal } from "../core/domain.js?v=20270102-132034";
+import { toast } from "../core/ui.js?v=20270102-132034";
 
 function numPorExtenso(n) {
   const u = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
@@ -44,7 +44,13 @@ export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: tr
   const total = propTotal(p);
   const { _W: W, _ML: ML, _MR: MR, _CW: CW, _H: PH } = doc;
 
-  const readequada = !!p.readequadaEm && !!p.resultadoDisputa; const desenharCab = () => cabecalho(doc, readequada ? "PROPOSTA COMERCIAL READEQUADA" : "PROPOSTA COMERCIAL", "Emitida em " + new Date().toLocaleDateString("pt-BR"));
+  const readequada = !!p.readequadaEm && !!p.resultadoDisputa; const ver = opts.versao || null; const ant = opts.versaoAnterior || null;
+  const subt = "Emitida em " + new Date().toLocaleDateString("pt-BR") + (ant ? ` — substitui a versão ${ant.v} de ${new Date(ant.data).toLocaleDateString("pt-BR")}` : "");
+  const desenharCab = () => { const y0 = cabecalho(doc, (readequada ? "PROPOSTA COMERCIAL READEQUADA" : "PROPOSTA COMERCIAL") + (ver && ver > 1 ? ` · VERSÃO ${ver}` : ""), subt);
+    // rodapé discreto em todas as páginas: nº da proposta, versão e data/hora
+    doc.setFont("helvetica", "normal"); doc.setFontSize(6.5); doc.setTextColor(140, 140, 140);
+    doc.text(`Proposta nº ${p.num || p.id.slice(-4)}${ver ? ` · v${ver}` : ""} · ${new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}${l.numero ? ` · ${l.numero}` : ""}`, W - MR, PH - 5, { align: "right" });
+    doc.setTextColor(50, 50, 50); return y0; };
   const novaPagina = () => { doc.addPage(); desenharCab(); return 26; };
   const checkY = (y, h) => (y + h > PH - 10 ? novaPagina() : y);
 
@@ -130,7 +136,8 @@ export async function gerarPdfProposta(p, opts = { comCusto: false, comMarca: tr
   }
 
   if (opts.semSalvar) return doc;
-  doc.save(`proposta_${p.num || p.id.slice(-4)}.pdf`);
+  const slug = (l.numero || "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
+  doc.save(`proposta_${p.num || p.id.slice(-4)}${slug ? "_" + slug : ""}${ver ? `_v${ver}` : ""}.pdf`);
   toast("PDF gerado.");
   return doc;
 }

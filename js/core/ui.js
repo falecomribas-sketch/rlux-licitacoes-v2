@@ -1,5 +1,5 @@
 // Componentes de interface compartilhados: toast, modal, confirmação, ícones.
-import { $, esc, raw, h } from "./utils.js?v=20270102-125236";
+import { $, esc, raw, h } from "./utils.js?v=20270102-132034";
 
 // ---------- toasts ----------
 export function toast(msg, tipo = "ok", ms = 3200) {

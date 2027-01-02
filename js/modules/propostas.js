@@ -1,22 +1,23 @@
 // Propostas. Campos: id, num, licitacaoId, status, criadoEm, itens[], espelhoDeAtaId?, geracao?
 // item: { num, produtoId, nome, codigo, marca, qtd, custo, preco, total }
-import { store, newId } from "../core/store.js?v=20270102-125236";
-import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20270102-125236";
-import { formModal, lerForm, campo, select, linha, exportarExcel } from "../core/forms.js?v=20270102-125236";
-import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20270102-125236";
-import { registrarNoOrgao, faixaOrgao } from "../core/orgao-relacao.js?v=20270102-125236";
-import { esc, h, raw, fmt, fmtD, fmtNum, toTitleCase, diasAte, hojeIso } from "../core/utils.js?v=20270102-125236";
-import { podeEditar } from "../core/auth.js?v=20270102-125236";
-import { getLicit, getOrgao, getPortal, getCat, propTotal, propEmpenhado, propMargem, isEspelho, ataDaProposta, STATUS_CLASS, STATUS_VENCIDO, statusExibido, propostaRenovada } from "../core/domain.js?v=20270102-125236";
-import { ssel } from "../core/ssel.js?v=20270102-125236";
-import { opcoesOrgaos } from "./licitacoes.js?v=20270102-125236";
-import { gerarPdfProposta } from "../pdf/proposta.js?v=20270102-125236";
-import { iniciarPreco, piso, getCfg, lucroLiquido, lucroLiquidoPedido, freteEstimado, encargoUF, notaEncargo, encargoPct } from "../core/preco.js?v=20270102-125236";
-import { lerResultadosEffecti, resumoItem, classificarPerda, CLASSE_ROTULO, lanceDesempate } from "../core/resultados.js?v=20270102-125236";
-import { abrirAnaliseDaProposta, analiseDaProposta } from "./edital.js?v=20270102-125236";
-import { gerarPdfDeclaracoes } from "../pdf/declaracoes.js?v=20270102-125236";
-import { dataLocal } from "../core/utils.js?v=20270102-125236";
-import { comEntradas, entrada } from "../core/historico.js?v=20270102-125236";
+import { store, newId } from "../core/store.js?v=20270102-132034";
+import { dataTable, acoes, btnEditar, btnExcluir, onAction } from "../core/table.js?v=20270102-132034";
+import { formModal, lerForm, campo, select, linha, exportarExcel } from "../core/forms.js?v=20270102-132034";
+import { toast, confirmar, closeModal, openModal, icon, tag } from "../core/ui.js?v=20270102-132034";
+import { registrarNoOrgao, faixaOrgao } from "../core/orgao-relacao.js?v=20270102-132034";
+import { proximaVersao, registrarEmissao, emissoesDe, versaoAtual, mudancasDesde, comMotivoProximaVersao } from "../core/versoes.js?v=20270102-132034";
+import { esc, h, raw, fmt, fmtD, fmtNum, toTitleCase, diasAte, hojeIso } from "../core/utils.js?v=20270102-132034";
+import { podeEditar } from "../core/auth.js?v=20270102-132034";
+import { getLicit, getOrgao, getPortal, getCat, propTotal, propEmpenhado, propMargem, isEspelho, ataDaProposta, STATUS_CLASS, STATUS_VENCIDO, statusExibido, propostaRenovada } from "../core/domain.js?v=20270102-132034";
+import { ssel } from "../core/ssel.js?v=20270102-132034";
+import { opcoesOrgaos } from "./licitacoes.js?v=20270102-132034";
+import { gerarPdfProposta } from "../pdf/proposta.js?v=20270102-132034";
+import { iniciarPreco, piso, getCfg, lucroLiquido, lucroLiquidoPedido, freteEstimado, encargoUF, notaEncargo, encargoPct } from "../core/preco.js?v=20270102-132034";
+import { lerResultadosEffecti, resumoItem, classificarPerda, CLASSE_ROTULO, lanceDesempate } from "../core/resultados.js?v=20270102-132034";
+import { abrirAnaliseDaProposta, analiseDaProposta } from "./edital.js?v=20270102-132034";
+import { gerarPdfDeclaracoes } from "../pdf/declaracoes.js?v=20270102-132034";
+import { dataLocal } from "../core/utils.js?v=20270102-132034";
+import { comEntradas, entrada } from "../core/historico.js?v=20270102-132034";
 
 export const STATUS = ["Em Andamento", "Ag. Solic. Docs", "Enviei Docs", "Faturado Parcial", "Faturado Total", "Vencida", "Perdida"];
 let unsub = null;
@@ -71,7 +72,7 @@ export default {
       columns: [
         { key: "data", label: "Data lic.", width: "95px", sort: (p) => getLicit(p.licitacaoId).data || "", render: (p) => fmtD(getLicit(p.licitacaoId).data) },
         { key: "numero", label: "Pregão / Nº", sort: (p) => getLicit(p.licitacaoId).numero || "", render: (p) => { const l = getLicit(p.licitacaoId);
-          return `<strong>${esc(l.numero || "?")}</strong>${isEspelho(p) ? ` ${tag(`${p.geracao || 2}ª vig.`, "tag-purple")}` : ""}${p.origemIA ? ` ${tag("IA", "tag-teal")}` : ""}<div class="muted" style="font-size:11px">${esc(l.tipo || "")} · #${p.num || "?"}</div>`; } },
+          return `<strong>${esc(l.numero || "?")}</strong>${isEspelho(p) ? ` ${tag(`${p.geracao || 2}ª vig.`, "tag-purple")}` : ""}${p.origemIA ? ` ${tag("IA", "tag-teal")}` : ""}${versaoAtual(p)?.v > 1 ? ` <span class="tag tag-gray" title="Emitida ${versaoAtual(p).v} vezes com conteúdo diferente · última em ${new Date(versaoAtual(p).data).toLocaleDateString("pt-BR")}">v${versaoAtual(p).v}</span>` : ""}<div class="muted" style="font-size:11px">${esc(l.tipo || "")} · #${p.num || "?"}</div>`; } },
         { key: "uasg", label: "UASG", width: "85px", sort: (p) => getOrgao(getLicit(p.licitacaoId).orgaoId).uasg || "", render: (p) => { const u = String(getOrgao(getLicit(p.licitacaoId).orgaoId).uasg || "").trim(); if (!u) return "—"; const curto = u.split(/\s+/)[0]; return `<span class="tag tag-purple" title="${esc(u)}">${esc(curto)}</span>`; } },
         { key: "orgao", label: "Órgão", sort: (p) => getOrgao(getLicit(p.licitacaoId).orgaoId).nome || "", render: (p) => esc(toTitleCase(getOrgao(getLicit(p.licitacaoId).orgaoId).nome || "—")) },
         { key: "itens", label: "Itens", num: true, sort: (p) => (p.itens || []).length, render: (p) => String((p.itens || []).length) },
@@ -194,7 +195,8 @@ function abrirForm(p = null) {
          <div id="aviso-custos" class="info-box" style="border-color:var(--amber);grid-template-columns:1fr auto;align-items:center" hidden></div>
          <div class="form-section"><span>Itens</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-ghost btn-sm" data-ordenar title="Reordenar os itens pelo número">${icon("sort")} Ordenar por nº</button><button type="button" class="btn btn-ghost btn-sm" data-add>${icon("plus")} Item</button></span></div>
          <div id="itens"></div>
-         <div class="totais"><div><span class="muted">Custo total</span><strong id="t-custo">R$ 0,00</strong></div><div><span class="muted">Margem geral</span><strong id="t-margem">—</strong></div><div><span class="muted">Frete estimado</span><strong id="t-frete" title="Maior valor entre o frete % e o frete mínimo dos Parâmetros">—</strong></div><div><span class="muted">Lucro líquido est.</span><strong id="t-lucro" title="Total − custo − Simples − frete (percentuais dos Parâmetros)">—</strong></div><div class="total-geral"><span class="muted">Total</span><strong id="t-total">R$ 0,00</strong></div></div>`,
+         <div class="totais"><div><span class="muted">Custo total</span><strong id="t-custo">R$ 0,00</strong></div><div><span class="muted">Margem geral</span><strong id="t-margem">—</strong></div><div><span class="muted">Frete estimado</span><strong id="t-frete" title="Maior valor entre o frete % e o frete mínimo dos Parâmetros">—</strong></div><div><span class="muted">Lucro líquido est.</span><strong id="t-lucro" title="Total − custo − Simples − frete (percentuais dos Parâmetros)">—</strong></div><div class="total-geral"><span class="muted">Total</span><strong id="t-total">R$ 0,00</strong></div></div>`
+      + blocoEmissoes(p),
     onAberto(form, m) {
       orgSel = ssel(form.querySelector("#org-ssel"), { placeholder: "Nome, UASG, CNPJ ou e-mail do órgão…", itens: opcoesOrgaos(), value: lOld?.orgaoId || "",
         onSelect: (id) => { licSel.setItens(opcoesLicitacoes(id)); licSel.setValue(""); id ? licSel.enable("Selecione o pregão…") : licSel.disable("Selecione um órgão primeiro…"); infoLic(""); } });
@@ -316,6 +318,15 @@ function religarPorCodigo(itens) {
   return { itens: out, religados };
 }
 
+// Histórico de emissões (V1, V2…) da proposta — somente leitura
+function blocoEmissoes(p) {
+  const em = emissoesDe(p); if (!em.length) return "";
+  const fmtDt = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return `<div class="form-section"><span>Emissões</span><span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0;font-size:12px">cada PDF gerado com conteúdo diferente vira uma versão</span></div>
+    <div class="hist-lista" style="grid-column:1/-1">${em.slice().reverse().map((e, k, arr) => { const prev = arr[k + 1]; const dif = prev ? e.total - prev.total : null;
+      return `<div class="hist-item"><div class="hist-meta"><strong>v${e.v}</strong> · ${fmtDt(e.data)} · ${esc(String(e.por || "").split("@")[0] || "—")} · ${fmt(e.total)}${dif != null && Math.abs(dif) >= 0.005 ? ` <span style="color:${dif < 0 ? "var(--red)" : "var(--green)"}">(${dif > 0 ? "+" : "−"}${fmt(Math.abs(dif))})</span>` : ""}</div>${e.motivo ? `<div class="hist-txt">${esc(e.motivo)}</div>` : ""}${e.mudancas?.length ? `<div class="muted" style="font-size:12px">${esc(e.mudancas.slice(0, 8).join("; "))}${e.mudancas.length > 8 ? "…" : ""}</div>` : ""}</div>`; }).join("")}</div>`;
+}
+
 function opcoesPdf(p) {
   if (!p) return;
   const prods = store.get("produtos");
@@ -326,8 +337,14 @@ function opcoesPdf(p) {
   const algumaFicha = (p.itens || []).some(temFicha);
   const lista = (p.itens || []).map((it, i) => { const prod = prods.find((x) => x.id === it.produtoId); const tem = !!prod?.prodFichaData;
     return h`<div class="list-item"><div class="list-main"><div class="list-title">Item ${it.num || i + 1} — ${(it.nome || "").slice(0, 50)}</div>${!prod ? raw(`<div class="muted" style="font-size:11.5px">Sem produto do catálogo — abra a proposta e selecione o produto do item para anexar a ficha</div>`) : ""}</div>${raw(tag(tem ? "Ficha disponível" : prod ? "Produto sem ficha" : "Sem produto", tem ? "tag-green" : prod ? "tag-gray" : "tag-amber"))}</div>`; }).join("");
+  const px = proximaVersao(p); const muds = px.nova && px.anterior ? mudancasDesde(p, px.anterior.assinatura) : [];
+  const infoVersao = px.nova
+    ? `<div class="info-box" style="margin:0"><strong>Será emitida a versão ${px.v}</strong>${px.anterior ? ` — substitui a v${px.anterior.v} de ${new Date(px.anterior.data).toLocaleDateString("pt-BR")}` : " (primeira emissão)"}.${muds.length ? `<div class="muted" style="font-size:12px;margin-top:4px">Mudanças: ${esc(muds.slice(0, 6).join("; "))}${muds.length > 6 ? "…" : ""}</div>` : ""}</div>
+       <div class="field"><span>Motivo desta versão <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">(opcional · uso interno, não sai no PDF)</span></span><input type="text" name="motivo" value="${esc(p._motivoProximaVersao || "")}" placeholder="ex.: preço do item 41 ajustado após negociação"></div>`
+    : `<div class="info-box" style="margin:0">Reemissão da <strong>versão ${px.v}</strong> (nada mudou desde ${new Date(px.ult.data).toLocaleDateString("pt-BR")}).</div>`;
   const m = openModal({ titulo: "Gerar PDF da proposta", largura: "sm",
     corpo: `<div class="form">
+      ${infoVersao}
       <div><div class="help" style="margin-bottom:6px">Colunas da tabela</div>
         <label class="switch"><input type="checkbox" name="custo"> Incluir custo</label><br>
         <label class="switch"><input type="checkbox" name="marca" checked> Incluir marca</label><br>
@@ -338,8 +355,9 @@ function opcoesPdf(p) {
   m.querySelector("[name=ficha]").addEventListener("change", (e) => { m.querySelector("#fichas").hidden = !e.target.checked; });
   m.querySelector("[data-gerar]").addEventListener("click", async () => {
     const o = { comCusto: m.querySelector("[name=custo]").checked, comMarca: m.querySelector("[name=marca]").checked, comCodigo: m.querySelector("[name=codigo]").checked, comFicha: m.querySelector("[name=ficha]").checked };
+    const motivo = m.querySelector("[name=motivo]")?.value || "";
     closeModal(); toast("Gerando PDF…", "info");
-    try { await gerarPdfProposta(p, o); } catch (e) { console.error(e); toast("Não foi possível gerar o PDF.", "erro"); }
+    try { const em = await registrarEmissao(p, motivo); await gerarPdfProposta(em.p, { ...o, versao: em.versao, versaoAnterior: em.anterior }); } catch (e) { console.error(e); toast("Não foi possível gerar o PDF.", "erro"); }
   });
 }
 
@@ -446,7 +464,7 @@ function desclassificarItens(p) {
       const rdNovo = { ...rd0, perdidos: [...(rd0.perdidos || []), ...snap], itens: (rd0.itens || []).map((h) => nums.has(String(h.num)) ? { ...h, desclassificado: true, desclassificadoEm: data, motivoDesclassificacao: motivo, assumiu, ...(h.convocado ? { eraConvocado: true, convocado: false, convocacaoDesclassificada: true } : {}) } : h) };
       const convs = (atual.convocacoes || []).map((c) => !c.desclassificada && (c.itens || []).length && (c.itens || []).every((n) => nums.has(String(n)) || rdNovo.itens.some((h) => String(h.num) === String(n) && h.convocacaoDesclassificada)) ? { ...c, desclassificada: { data, motivo, por: store.usuarioAtual || "" } } : c);
       const registro = { data, motivo, assumiu, itens: escolhidos.map((it) => ({ ...it })), statusAnterior: atual.status, registradoEm: new Date().toISOString(), por: store.usuarioAtual || "" };
-      const novo = { ...atual, itens: itensRest, status: itensRest.length ? atual.status : "Perdida", resultadoDisputa: rdNovo, convocacoes: convs, desclassificacoes: [...regs, registro], historico: comEntradas(atual, [entrada(`Desclassificados após a disputa: itens ${[...nums].join(", ")} — ${motivo}${assumiu ? ` (assumiu: ${assumiu})` : ""}`, "sistema")]) };
+      const novo = comMotivoProximaVersao({ ...atual, itens: itensRest, status: itensRest.length ? atual.status : "Perdida", resultadoDisputa: rdNovo, convocacoes: convs, desclassificacoes: [...regs, registro], historico: comEntradas(atual, [entrada(`Desclassificados após a disputa: itens ${[...nums].join(", ")} — ${motivo}${assumiu ? ` (assumiu: ${assumiu})` : ""}`, "sistema")]) }, `Desclassificação após a disputa — itens ${[...nums].join(", ")}`);
       await store.setItem("propostas", novo); closeModal();
       toast(`${nums.size} item(ns) marcado(s) como desclassificado(s)${itensRest.length ? "" : " · proposta sem itens: status Perdida"}. Nos painéis contam como "Desclassificado".`, "ok", 7000);
       if (o?.id) registrarNoOrgao(o.id, `Desclassificação na proposta #${atual.num || ""} (${l.numero || "?"}), itens ${[...nums].join(", ")}: ${motivo}${assumiu ? ` — assumiu: ${assumiu}` : ""}.`, ["penalizou"]).catch(console.error);
@@ -506,7 +524,7 @@ function convocarRemanescente(p) {
       const itensProp = (p.status === "Perdida" ? [] : (p.itens || [])).concat(novos);
       const rdNovo = { ...rd, perdidos: perdidos.filter((it) => !nums.has(String(it.num))), itens: (rd.itens || []).map((h) => nums.has(String(h.num)) ? { ...h, convocado: true, precoConvocacao: escolhidos.find((x) => String(x.it.num) === String(h.num)).preco, convocadoEm: v.dataConv || hojeIso() } : h) };
       const convocacoes = [...(p.convocacoes || []), { data: v.dataConv || hojeIso(), prazo: v.prazoConv || "", obs: v.obsConv || "", itens: [...nums], registradoEm: quando, por: store.usuarioAtual || "" }];
-      await store.setItem("propostas", { ...p, itens: itensProp, status: p.status === "Perdida" ? "Vencida" : p.status, resultadoDisputa: rdNovo, convocacoes, readequadaEm: p.readequadaEm || quando });
+      await store.setItem("propostas", comMotivoProximaVersao({ ...p, itens: itensProp, status: p.status === "Perdida" ? "Vencida" : p.status, resultadoDisputa: rdNovo, convocacoes, readequadaEm: p.readequadaEm || quando }, `Convocação do remanescente — itens ${escolhidos.map((x) => x.it.num).join(", ")}`));
       closeModal(); toast(`Convocação registrada: ${novos.length} item(ns) entraram na proposta${p.status === "Perdida" ? " · status: Vencida" : ""}.`, "ok", 7000);
       if (await confirmar("Gerar o PDF da proposta readequada agora?", { ok: "Gerar PDF" })) opcoesPdf(store.find("propostas", p.id));
     },

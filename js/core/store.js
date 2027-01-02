@@ -9,7 +9,7 @@
 // Escritas vão direto no Firestore (setItem/remove); o listener traz a
 // alteração de volta e dispara os eventos. Não há mais cache manual em
 // localStorage nem botão de sincronizar.
-import { db } from "./firebase.js?v=20270102-125236";
+import { db } from "./firebase.js?v=20270102-132034";
 import {
   collection, onSnapshot, doc, setDoc, deleteDoc, getDoc,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
