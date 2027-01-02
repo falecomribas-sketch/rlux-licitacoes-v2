@@ -1,18 +1,18 @@
 // Dashboard — organizado por pergunta: (1) o que preciso fazer hoje, (2) como estamos no período (com comparação),
 // (3) onde ganhamos e perdemos, (4) financeiro e tendência, (5) análises complementares (recolhidas).
-import { store } from "../core/store.js?v=20261229-014750";
-import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20261229-014750";
-import { icon, vazio, tag } from "../core/ui.js?v=20261229-014750";
-import { registro, base, COR_STATUS } from "../core/charts.js?v=20261229-014750";
-import { navigate } from "../core/router.js?v=20261229-014750";
-import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20261229-014750";
-import { verEmail } from "./reguas.js?v=20261229-014750";
-import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20261229-014750";
-import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20261229-014750";
-import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20261229-014750";
-import { cobAtraso } from "./cobrancas.js?v=20261229-014750";
-import { margemAtual } from "./propostas.js?v=20261229-014750";
-import { resumoDocs } from "../core/documentos.js?v=20261229-014750";
+import { store } from "../core/store.js?v=20270102-123622";
+import { $, fmt, fmtD, esc, raw, h, MESES_CURTOS, toTitleCase, hojeIso } from "../core/utils.js?v=20270102-123622";
+import { icon, vazio, tag } from "../core/ui.js?v=20270102-123622";
+import { registro, base, COR_STATUS } from "../core/charts.js?v=20270102-123622";
+import { navigate } from "../core/router.js?v=20270102-123622";
+import { iniciarRegua, onRegua, pendentesHoje, situacaoRegua, TIPO_ROTULO } from "../core/regua.js?v=20270102-123622";
+import { verEmail } from "./reguas.js?v=20270102-123622";
+import { getLicit, getOrgao, getProp, getCat, getPortal, isEspelho, isVencido, propTotal, STATUS_VENCIDO, ataFoiRenovada } from "../core/domain.js?v=20270102-123622";
+import { linhasResultados, participacoes, rankingConcorrentes, CLASSE_ROTULO } from "../core/resultados.js?v=20270102-123622";
+import { reequilibriosSemRetorno, diasAguardando } from "../core/risco.js?v=20270102-123622";
+import { cobAtraso } from "./cobrancas.js?v=20270102-123622";
+import { margemAtual } from "./propostas.js?v=20270102-123622";
+import { resumoDocs } from "../core/documentos.js?v=20270102-123622";
 
 const reg = registro();
 let unsub = null, unsubRegua = null;
@@ -253,7 +253,9 @@ function update() {
     options: base({ indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: (i) => `${fmt(i.raw)} · ${pct(i.raw / catTot * 100)}` } } }, scales: { x: { beginAtZero: true, ticks: { callback: abrev } }, y: { ticks: { autoSkip: false, font: { size: 11 } } } } }) });
 
   // empenhos por estado
-  const estMap = {}; A.empsF.forEach((e) => { const p = getProp(e.propostaId); const l = getLicit(p?.licitacaoId); const o = getOrgao(l?.orgaoId); const uf = o.estado || "Sem UF"; estMap[uf] = (estMap[uf] || 0) + (e.valorRecebido || 0); });
+  // Órgão do empenho: adesão → órgão aderente; senão proposta → licitação → órgão
+  const orgaoDoEmp = (e) => { if (e.adesaoId) { const a = store.find("adesoes", e.adesaoId); return getOrgao(a?.orgaoId); } const p = getProp(e.propostaId); const l = getLicit(p?.licitacaoId); return getOrgao(l?.orgaoId); };
+  const estMap = {}; A.empsF.forEach((e) => { const o = orgaoDoEmp(e); const uf = o.estado || "Sem UF"; estMap[uf] = (estMap[uf] || 0) + (e.valorRecebido || 0); });
   const est = Object.entries(estMap).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
   grafico("estado", "c-estado", est.length, "Sem empenhos no período.", { type: "bar", data: { labels: est.map(([k]) => k), datasets: [{ data: est.map(([, v]) => v), backgroundColor: C.serie, borderRadius: 4 }] },
     options: base({ indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: (i) => fmt(i.raw) } } }, scales: { x: { beginAtZero: true, ticks: { callback: abrev } }, y: { ticks: { autoSkip: false } } } }) });
@@ -268,12 +270,12 @@ function update() {
   const pv = {}; A.vencF.forEach((p) => (p.itens || []).forEach((i) => { const k = i.produtoId || i.codigo || i.nome; const r = (pv[k] ||= { nome: i.nome, codigo: i.codigo, qtd: 0, receita: 0, n: 0 }); r.qtd += i.qtd || 0; r.receita += i.total || 0; r.n++; }));
   const topP = Object.values(pv).sort((a, b) => b.receita - a.receita).slice(0, 6);
   $("#dash-topprod").innerHTML = topP.length ? `<div class="table-wrap"><table><thead><tr><th>Produto</th><th class="num">Qtd</th><th class="num">Receita</th></tr></thead><tbody>${topP.map((x) => h`<tr class="clicavel" data-act="ir" data-para="produtos" data-busca="${x.codigo || x.nome || ""}"><td><strong>${(x.nome || "").slice(0, 34)}</strong><div class="muted" style="font-size:11px">${x.codigo || ""} · ${x.n} proposta${x.n > 1 ? "s" : ""}</div></td><td class="num">${x.qtd.toLocaleString("pt-BR")}</td><td class="num"><strong>${fmt(x.receita)}</strong></td></tr>`).join("")}</tbody></table></div>` : vazio("Sem produtos vendidos no período");
-  const orgMap = {}; A.empsF.forEach((e) => { const p = getProp(e.propostaId); const l = getLicit(p?.licitacaoId); const o = getOrgao(l?.orgaoId); if (!o.nome) return; const g = (orgMap[o.id] ||= { nome: o.nome, uasg: o.uasg || "", total: 0, qtd: 0 }); g.total += e.valorRecebido || 0; g.qtd++; });
+  const orgMap = {}; A.empsF.forEach((e) => { const o = orgaoDoEmp(e); if (!o.nome) return; const g = (orgMap[o.id] ||= { nome: o.nome, uasg: o.uasg || "", total: 0, qtd: 0 }); g.total += e.valorRecebido || 0; g.qtd++; });
   const topO = Object.values(orgMap).sort((a, b) => b.total - a.total).slice(0, 6);
   $("#dash-top-org").innerHTML = topO.length ? `<div class="table-wrap"><table><thead><tr><th>Órgão</th><th class="num">Empenhos</th><th class="num">Total</th></tr></thead><tbody>${topO.map((o) => h`<tr class="clicavel" data-act="ir" data-para="empenhos" data-busca="${o.nome}"><td><strong>${toTitleCase(o.nome).slice(0, 38)}</strong><div class="muted" style="font-size:11px">UASG ${o.uasg || "—"}</div></td><td class="num">${o.qtd}</td><td class="num"><strong>${fmt(o.total)}</strong></td></tr>`).join("")}</tbody></table></div>` : vazio("Sem empenhos no período");
 
   // ----- Análises complementares -----
-  const nLics = A.licsF.length, nProps = A.propsF.length, nVenc = A.vencF.length, nEmp = new Set(A.empsF.map((e) => e.propostaId)).size; const max = nLics || 1;
+  const nLics = A.licsF.length, nProps = A.propsF.length, nVenc = A.vencF.length, nEmp = new Set(A.empsF.map((e) => e.adesaoId ? "a:" + e.adesaoId : e.propostaId)).size; const max = nLics || 1;
   const ticket = nVenc ? A.vencF.reduce((s, p) => s + propTotal(p), 0) / nVenc : 0;
   $("#dash-funil").innerHTML = [["Licitações", nLics, C.serie], ["Propostas", nProps, C.purple], ["Vencidas", nVenc, C.green], ["Empenhadas", nEmp, C.teal]].map(([lbl, v, cor]) => `
     <div class="funnel-row"><div class="lbl">${lbl}</div><div class="bar"><div class="fill" style="width:${Math.round(v / max * 100)}%;background:${cor}">${v}</div></div><div class="val">${Math.round(v / max * 100)}%</div></div>`).join("") +

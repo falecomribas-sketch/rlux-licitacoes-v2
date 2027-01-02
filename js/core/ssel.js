@@ -4,7 +4,7 @@
 //   placeholder, itens: [{ id, label, sub?, extra? }], value?, onSelect(id, item), disabled?
 // });
 // s.setItens(itens); s.setValue(id); s.value; s.disable(); s.enable()
-import { esc } from "./utils.js?v=20261229-014750";
+import { esc } from "./utils.js?v=20270102-123622";
 
 export function ssel(host, cfg) {
   let itens = cfg.itens || [];
