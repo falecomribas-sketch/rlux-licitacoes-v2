@@ -27,9 +27,16 @@ jobs:
         run: |
           npm install -g firebase-tools
           cd functions && npm ci --no-audit --no-fund
-      - name: Guardar a chave da IA no Secret Manager
+      # Só grava uma versão nova do segredo se a chave mudou: cada versão ativa é cobrada por mês no Secret Manager.
+      - name: Guardar a chave da IA no Secret Manager (se mudou)
         if: env.TEM_CHAVE_IA == 'true'
         env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
-        run: printf '%s' "$ANTHROPIC_API_KEY" | firebase functions:secrets:set ANTHROPIC_API_KEY --project rlux-licitacoes --data-file - --force
+        run: |
+          ATUAL=$(firebase functions:secrets:access ANTHROPIC_API_KEY --project rlux-licitacoes 2>/dev/null || true)
+          if [ "$ATUAL" = "$ANTHROPIC_API_KEY" ]; then echo "Chave igual à versão atual — nada a gravar."; else
+            printf '%s' "$ANTHROPIC_API_KEY" | firebase functions:secrets:set ANTHROPIC_API_KEY --project rlux-licitacoes --data-file - --force; fi
       - name: Publicar
         run: firebase deploy --only functions --project rlux-licitacoes --non-interactive --force
+      # Destrói as versões de segredo que nenhuma função usa mais (evita cobrança por versões antigas)
+      - name: Limpar versões antigas dos segredos
+        run: firebase functions:secrets:prune --project rlux-licitacoes --force || echo "prune falhou (não bloqueia a publicação)"
